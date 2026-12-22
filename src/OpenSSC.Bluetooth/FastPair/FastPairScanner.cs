@@ -13,7 +13,20 @@ namespace OpenSSC.Bluetooth.FastPair;
 /// public address for Bluetooth LE and Classic, so it can be paired directly.
 /// </param>
 public sealed record FastPairAdvertisement(string? ModelId, bool IsDiscoverable, ulong LeAddress, string? LocalName, short Rssi,
-    bool IsPublicAddress = false);
+    bool IsPublicAddress = false)
+{
+    /// <summary>
+    /// Reads one advertised service data section with a 16-bit UUID. Returns false when it isn't Fast
+    /// Pair's. <paramref name="modelId"/> is null unless the device is in pairing mode.
+    /// </summary>
+    public static bool TryReadServiceData(ReadOnlySpan<byte> data, out string? modelId)
+    {
+        modelId = null;
+        if (data is not [0x2C, 0xFE, .. var rest]) return false;
+        if (rest.Length == 3) modelId = Convert.ToHexString(rest);
+        return true;
+    }
+}
 
 /// <summary>
 /// Listens for Google Fast Pair advertisements: service data for the 16-bit service UUID 0xFE2C.
@@ -27,7 +40,6 @@ public sealed record FastPairAdvertisement(string? ModelId, bool IsDiscoverable,
 public sealed class FastPairScanner : IDisposable
 {
     private const byte ServiceData16BitUuid = 0x16;
-    private const ushort FastPairServiceUuid = 0xFE2C;
     private static readonly TimeSpan FirstRestartDelay = TimeSpan.FromSeconds(10), LongestRestartDelay = TimeSpan.FromMinutes(5);
     private const int LoggedDevices = 200;
 
@@ -115,17 +127,16 @@ public sealed class FastPairScanner : IDisposable
         lock (_gate) _restartDelay = FirstRestartDelay; // it works
         foreach (var section in args.Advertisement.DataSections)
         {
-            if (section.DataType != ServiceData16BitUuid || section.Data.Length < 2) continue;
+            if (section.DataType != ServiceData16BitUuid) continue;
             var data = new byte[section.Data.Length];
             using (var reader = DataReader.FromBuffer(section.Data)) reader.ReadBytes(data);
-            if ((data[0] | (data[1] << 8)) != FastPairServiceUuid) continue;
+            if (!FastPairAdvertisement.TryReadServiceData(data, out var modelId)) continue;
 
-            bool discoverable = data.Length == 5;
             bool isPublic = args.BluetoothAddressType == BluetoothAddressType.Public;
-            LogFirstSighting(args, data, discoverable, isPublic);
-            if (!discoverable || args.RawSignalStrengthInDBm < MinimumRssi) return;
+            LogFirstSighting(args, modelId, isPublic);
+            if (modelId is null || args.RawSignalStrengthInDBm < MinimumRssi) return;
 
-            var advert = new FastPairAdvertisement(Convert.ToHexString(data, 2, 3), true, args.BluetoothAddress,
+            var advert = new FastPairAdvertisement(modelId, true, args.BluetoothAddress,
                 args.Advertisement.LocalName, args.RawSignalStrengthInDBm, isPublic);
             DiscoverableDeviceSeen?.Invoke(advert);
             return;
@@ -137,13 +148,13 @@ public sealed class FastPairScanner : IDisposable
     /// all and why one didn't lead to a pop-up (not in pairing mode, or too far away). These can be
     /// other people's devices, so their names and addresses are left out.
     /// </summary>
-    private void LogFirstSighting(BluetoothLEAdvertisementReceivedEventArgs args, byte[] data, bool discoverable, bool isPublic)
+    private void LogFirstSighting(BluetoothLEAdvertisementReceivedEventArgs args, string? modelId, bool isPublic)
     {
         lock (_gate)
         {
             if (_logged.Count >= LoggedDevices || !_logged.Add(args.BluetoothAddress)) return;
         }
-        string kind = discoverable ? $"in pairing mode, model 0x{Convert.ToHexString(data, 2, 3)}" : "not in pairing mode";
+        string kind = modelId is not null ? $"in pairing mode, model 0x{modelId}" : "not in pairing mode";
         string weak = args.RawSignalStrengthInDBm < MinimumRssi ? $", too far away (below {MinimumRssi} dBm)" : "";
         Log.Info($"Fast Pair advert from {(isPublic ? "public" : "random")} address: {kind}, " +
                  $"{args.RawSignalStrengthInDBm} dBm{weak}");
