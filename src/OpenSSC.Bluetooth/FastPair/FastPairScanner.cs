@@ -28,12 +28,14 @@ public sealed class FastPairScanner : IDisposable
 {
     private const byte ServiceData16BitUuid = 0x16;
     private const ushort FastPairServiceUuid = 0xFE2C;
-    private static readonly TimeSpan RestartDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan FirstRestartDelay = TimeSpan.FromSeconds(10), LongestRestartDelay = TimeSpan.FromMinutes(5);
+    private const int LoggedDevices = 200;
 
     private readonly object _gate = new();
     private readonly HashSet<ulong> _logged = [];
     private BluetoothLEAdvertisementWatcher? _watcher;
     private bool _wanted;
+    private TimeSpan _restartDelay = FirstRestartDelay;
 
     /// <summary>Adverts weaker than this are ignored, so only devices near the PC trigger a pop-up.</summary>
     public short MinimumRssi { get; set; } = -85;
@@ -60,9 +62,8 @@ public sealed class FastPairScanner : IDisposable
             }
             catch (Exception ex)
             {
-                Log.Error("Fast Pair scanner could not start", ex);
                 _watcher = null;
-                ScheduleRestart();
+                ScheduleRestart($"could not start ({ex.Message})");
             }
         }
     }
@@ -72,6 +73,7 @@ public sealed class FastPairScanner : IDisposable
         lock (_gate)
         {
             _wanted = false;
+            _restartDelay = FirstRestartDelay;
             if (_watcher is not { } watcher) return;
             _watcher = null;
             watcher.Received -= OnReceived;
@@ -89,20 +91,30 @@ public sealed class FastPairScanner : IDisposable
             _watcher = null;
             sender.Received -= OnReceived;
             sender.Stopped -= OnStopped;
+            ScheduleRestart($"was stopped by Windows ({args.Error})");
         }
-        Log.Warn($"Fast Pair scanner was stopped by Windows ({args.Error}); restarting in {RestartDelay.TotalSeconds:0} s");
-        ScheduleRestart();
     }
 
-    private void ScheduleRestart() => _ = Task.Delay(RestartDelay).ContinueWith(_ =>
+    /// <summary>Tries again later, and less often each time: the radio may be off for hours. Call with the lock held.</summary>
+    private void ScheduleRestart(string why)
     {
+        var delay = _restartDelay;
+        if (delay == FirstRestartDelay) Log.Warn($"Fast Pair scanner {why}; trying again every now and then");
+        _restartDelay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, LongestRestartDelay.Ticks));
+        RestartAsync(delay).LogFailure("Restarting the Fast Pair scanner");
+    }
+
+    private async Task RestartAsync(TimeSpan delay)
+    {
+        await Task.Delay(delay).ConfigureAwait(false);
         bool restart;
         lock (_gate) restart = _wanted && _watcher is null;
         if (restart) Start();
-    }, TaskScheduler.Default);
+    }
 
     private void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
     {
+        lock (_gate) _restartDelay = FirstRestartDelay; // it works
         foreach (var section in args.Advertisement.DataSections)
         {
             if (section.DataType != ServiceData16BitUuid || section.Data.Length < 2) continue;
@@ -124,18 +136,19 @@ public sealed class FastPairScanner : IDisposable
 
     /// <summary>
     /// One log line per advertising device, so a log shows whether Fast Pair adverts reach the PC at
-    /// all and why one didn't lead to a pop-up (not in pairing mode, or too far away).
+    /// all and why one didn't lead to a pop-up (not in pairing mode, or too far away). These can be
+    /// other people's devices, so their names and addresses are left out.
     /// </summary>
     private void LogFirstSighting(BluetoothLEAdvertisementReceivedEventArgs args, byte[] data, bool discoverable, bool isPublic)
     {
         lock (_gate)
         {
-            if (!_logged.Add(args.BluetoothAddress) || _logged.Count > 200) return;
+            if (_logged.Count >= LoggedDevices || !_logged.Add(args.BluetoothAddress)) return;
         }
         string kind = discoverable ? $"in pairing mode, model 0x{Convert.ToHexString(data, 2, 3)}" : "not in pairing mode";
         string weak = args.RawSignalStrengthInDBm < MinimumRssi ? $", too far away (below {MinimumRssi} dBm)" : "";
-        Log.Info($"Fast Pair advert from {(isPublic ? "public" : "random")} address {args.BluetoothAddress:X12}: {kind}, " +
-                 $"{args.RawSignalStrengthInDBm} dBm, name \"{args.Advertisement.LocalName}\"{weak}");
+        Log.Info($"Fast Pair advert from {(isPublic ? "public" : "random")} address: {kind}, " +
+                 $"{args.RawSignalStrengthInDBm} dBm{weak}");
     }
 
     public void Dispose() => Stop();

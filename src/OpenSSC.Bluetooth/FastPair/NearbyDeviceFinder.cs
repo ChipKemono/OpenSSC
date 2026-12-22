@@ -20,10 +20,11 @@ public sealed record NearbyDevice(string Id, string Name, ModelInfo? Model, stri
 /// </summary>
 public static class NearbyDeviceFinder
 {
-    public static async Task<NearbyDevice?> FindAsync(FastPairAdvertisement advert, string? knownModelName, TimeSpan timeout)
+    public static async Task<NearbyDevice?> FindAsync(FastPairAdvertisement advert, string? knownModelName, TimeSpan timeout, CancellationToken cancellationToken)
     {
         if (advert.IsPublicAddress && await FromPublicAddressAsync(advert) is { } direct) return direct;
-        return await SearchAsync(advert, knownModelName, timeout);
+        cancellationToken.ThrowIfCancellationRequested();
+        return await SearchAsync(advert, knownModelName, timeout, cancellationToken);
     }
 
     private static async Task<NearbyDevice?> FromPublicAddressAsync(FastPairAdvertisement advert)
@@ -45,7 +46,7 @@ public static class NearbyDeviceFinder
         }
     }
 
-    private static async Task<NearbyDevice?> SearchAsync(FastPairAdvertisement advert, string? knownModelName, TimeSpan timeout)
+    private static async Task<NearbyDevice?> SearchAsync(FastPairAdvertisement advert, string? knownModelName, TimeSpan timeout, CancellationToken cancellationToken)
     {
         string? leName = string.IsNullOrWhiteSpace(advert.LocalName) ? null : ModelCatalog.StripLePrefix(advert.LocalName);
         var candidates = new List<DeviceInformation>();
@@ -83,8 +84,9 @@ public static class NearbyDeviceFinder
         watcher.Start();
         try
         {
-            await Task.WhenAny(best.Task, Task.Delay(timeout));
+            await best.Task.WaitAsync(timeout, cancellationToken);
         }
+        catch (TimeoutException) { /* decide with what was seen */ }
         finally
         {
             try { watcher.Stop(); } catch { /* already stopped */ }

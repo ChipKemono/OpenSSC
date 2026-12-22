@@ -16,19 +16,24 @@ public partial class NearbyDevicePopup : Window
     private static readonly TimeSpan AutoDismissAfter = TimeSpan.FromSeconds(20);
     private readonly DispatcherTimer _autoDismiss = new();
     private NearbyDeviceViewModel? _current;
+    private IDisposable? _hiding;
 
     public NearbyDevicePopup()
     {
         InitializeComponent();
         _autoDismiss.Tick += (_, _) =>
         {
-            if (_current is { IsBusy: false }) Dismiss();
+            // Not while pairing, and not under the pointer.
+            if (_current is { IsBusy: false } && !IsPointerOver) Dismiss();
         };
         Opened += (_, _) => ApplyWindowStyles();
     }
 
     public void Offer(NearbyDeviceViewModel device)
     {
+        if (_current is { IsBusy: true }) return; // it is being paired
+        _hiding?.Dispose();
+        _hiding = null;
         if (_current is not null) _current.DismissRequested -= OnDismissRequested;
         _current = device;
         device.DismissRequested += OnDismissRequested;
@@ -69,7 +74,8 @@ public partial class NearbyDevicePopup : Window
         _autoDismiss.Stop();
         Surface.Opacity = 0;
         Surface.RenderTransform = TransformOperations.Parse("translateX(24px)");
-        DispatcherTimer.RunOnce(Hide, TimeSpan.FromMilliseconds(300));
+        _hiding?.Dispose();
+        _hiding = DispatcherTimer.RunOnce(Hide, TimeSpan.FromMilliseconds(300));
     }
 
     /// <summary>Bottom-right, 12 px from the work area edges.</summary>

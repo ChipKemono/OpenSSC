@@ -18,16 +18,19 @@ public sealed class FastPairService : IDisposable
 
     private readonly SynchronizationContext _ui = SynchronizationContext.Current ?? new SynchronizationContext();
     private readonly AppSettings _settings;
-    private readonly FastPairScanner _scanner = new();
-    private readonly Dictionary<string, DateTime> _offered = new();
-    private DateTime _lastSearch = DateTime.MinValue;
-    private bool _searching;
+    private readonly INearbyDevices _nearby;
+    private readonly TimeProvider _time;
+    private readonly Dictionary<string, DateTimeOffset> _offered = new();
+    private DateTimeOffset _lastSearch = DateTimeOffset.MinValue;
+    private CancellationTokenSource? _search;
     private bool _paused;
 
-    public FastPairService(AppSettings settings)
+    public FastPairService(AppSettings settings, INearbyDevices nearby, TimeProvider? time = null)
     {
         _settings = settings;
-        _scanner.DiscoverableDeviceSeen += advert => _ui.Post(_ => _ = OnAdvertAsync(advert), null);
+        _nearby = nearby;
+        _time = time ?? TimeProvider.System;
+        nearby.DiscoverableDeviceSeen += advert => _ui.Post(_ => OnAdvertAsync(advert).LogFailure("Fast Pair search"), null);
         settings.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(AppSettings.FastPairPopups)) Apply();
@@ -46,38 +49,44 @@ public sealed class FastPairService : IDisposable
         Apply();
     }
 
+    private bool IsWanted => _settings.FastPairPopups && !_paused;
+
     public void Apply()
     {
-        if (_settings.FastPairPopups && !_paused) _scanner.Start();
-        else _scanner.Stop();
+        if (IsWanted)
+        {
+            _nearby.StartScanning();
+            return;
+        }
+        _nearby.StopScanning();
+        _search?.Cancel();
     }
 
     private async Task OnAdvertAsync(FastPairAdvertisement advert)
     {
-        if (_searching || DateTime.UtcNow - _lastSearch < SearchCooldown || !_settings.FastPairPopups || _paused) return;
-        _searching = true;
-        _lastSearch = DateTime.UtcNow;
+        var now = _time.GetUtcNow();
+        if (_search is not null || now - _lastSearch < SearchCooldown || !IsWanted) return;
+        using var search = _search = new CancellationTokenSource();
+        _lastSearch = now;
         string? known = advert.ModelId is { } id && _settings.FastPairModels.TryGetValue(id, out var model) ? model : null;
-        Log.Info($"Fast Pair: device in pairing mode, model 0x{advert.ModelId} \"{advert.LocalName}\" ({advert.Rssi} dBm){(known is null ? "" : $", previously {known}")}");
+        Log.Info($"Fast Pair: device in pairing mode, model 0x{advert.ModelId} ({advert.Rssi} dBm){(known is null ? "" : $", previously {known}")}");
         try
         {
-            var found = await NearbyDeviceFinder.FindAsync(advert, known, SearchTime);
+            var found = await _nearby.FindAsync(advert, known, SearchTime, search.Token);
+            if (search.IsCancellationRequested) return; // paused or turned off meanwhile
             if (found is null)
             {
                 Log.Info("Fast Pair: no unpaired Sony device found nearby");
                 return;
             }
-            if (_offered.TryGetValue(found.Id, out var when) && DateTime.UtcNow - when < OfferCooldown) return;
-            _offered[found.Id] = DateTime.UtcNow;
-            DeviceOffered?.Invoke(new NearbyDeviceViewModel(found, OnPaired));
+            if (_offered.TryGetValue(found.Id, out var when) && _time.GetUtcNow() - when < OfferCooldown) return;
+            _offered[found.Id] = _time.GetUtcNow();
+            DeviceOffered?.Invoke(new NearbyDeviceViewModel(found, _nearby, OnPaired));
         }
-        catch (Exception ex)
-        {
-            Log.Error("Fast Pair search failed", ex);
-        }
+        catch (OperationCanceledException) { }
         finally
         {
-            _searching = false;
+            _search = null;
         }
     }
 
@@ -87,5 +96,9 @@ public sealed class FastPairService : IDisposable
             _settings.RememberFastPairModel(id, model.Model);
     }
 
-    public void Dispose() => _scanner.Dispose();
+    public void Dispose()
+    {
+        _search?.Cancel();
+        _nearby.Dispose();
+    }
 }

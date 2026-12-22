@@ -8,12 +8,19 @@ namespace OpenSSC.ViewModels;
 /// <summary>The Fast Pair pop-up: "New WH-1000XM5 found · Connect / Dismiss".</summary>
 public sealed partial class NearbyDeviceViewModel : ObservableObject
 {
-    private readonly NearbyDevice _device;
-    private readonly Action<NearbyDevice> _paired;
+    /// <summary>How long the pop-up stays when nobody answers, and once there is something new to read.</summary>
+    private static readonly TimeSpan AfterFailure = TimeSpan.FromSeconds(20), AfterSuccess = TimeSpan.FromSeconds(6);
 
-    public NearbyDeviceViewModel(NearbyDevice device, Action<NearbyDevice> paired)
+    private readonly NearbyDevice _device;
+    private readonly INearbyDevices _nearby;
+    private readonly Action<NearbyDevice> _paired;
+    private readonly SynchronizationContext _ui = SynchronizationContext.Current ?? new SynchronizationContext();
+    private TaskCompletionSource<bool>? _pinAnswer;
+
+    public NearbyDeviceViewModel(NearbyDevice device, INearbyDevices nearby, Action<NearbyDevice> paired)
     {
         _device = device;
+        _nearby = nearby;
         _paired = paired;
         _title = $"New {device.Model?.DisplayName ?? device.Name} found";
     }
@@ -24,12 +31,16 @@ public sealed partial class NearbyDeviceViewModel : ObservableObject
     [ObservableProperty] private string _title;
     [ObservableProperty] private string _subtitle = "Nearby and ready to pair";
     [ObservableProperty] private string _connectText = "Connect";
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] private bool _isBusy;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle), nameof(IsWorking))] private bool _isBusy;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] private bool _isDone;
 
-    public bool IsIdle => !IsBusy && !IsDone;
+    /// <summary>True while the user has to compare the number on the device with the one shown here.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsWorking))] private bool _isAskingAboutPin;
 
-    /// <summary>The view closes the pop-up when this is raised.</summary>
+    public bool IsIdle => !IsBusy && !IsDone;
+    public bool IsWorking => IsBusy && !IsAskingAboutPin;
+
+    /// <summary>The view closes the pop-up this long after the event is raised.</summary>
     public event Action<TimeSpan>? DismissRequested;
 
     [RelayCommand]
@@ -38,33 +49,60 @@ public sealed partial class NearbyDeviceViewModel : ObservableObject
         if (IsBusy) return;
         IsBusy = true;
         Subtitle = "Pairing…";
-        bool ok;
+        PairingResult result;
         try
         {
-            ok = await BluetoothPairing.PairAsync(_device.Id);
+            result = await _nearby.PairAsync(_device.Id, ConfirmPinAsync);
         }
         catch (Exception ex)
         {
             Log.Error("Pairing failed", ex);
-            ok = false;
+            result = new PairingResult(false, "Couldn't pair. Make sure the device is still in pairing mode, or pair it in Bluetooth settings.");
         }
+        IsAskingAboutPin = false;
         IsBusy = false;
 
-        if (ok)
+        if (result.IsPaired)
         {
             _paired(_device);
             Title = $"{_device.Name} is ready";
             Subtitle = "Paired. Windows connects it in a moment, and it appears in OpenSSC.";
             IsDone = true;
-            DismissRequested?.Invoke(TimeSpan.FromSeconds(6));
+            DismissRequested?.Invoke(AfterSuccess);
         }
         else
         {
-            Subtitle = "Couldn't pair. Make sure the device is still in pairing mode.";
+            Subtitle = result.Problem ?? "Couldn't pair. Make sure the device is still in pairing mode.";
             ConnectText = "Try again";
+            DismissRequested?.Invoke(AfterFailure);
         }
     }
 
+    /// <summary>Called on a Bluetooth thread while pairing.</summary>
+    private Task<bool> ConfirmPinAsync(string pin)
+    {
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ui.Post(_ =>
+        {
+            _pinAnswer = answer;
+            Subtitle = $"Does {_device.Name} show or say {pin}?";
+            IsAskingAboutPin = true;
+        }, null);
+        return answer.Task;
+    }
+
     [RelayCommand]
-    private void Dismiss() => DismissRequested?.Invoke(TimeSpan.Zero);
+    private void AnswerPin(bool same)
+    {
+        IsAskingAboutPin = false;
+        Subtitle = "Pairing…";
+        _pinAnswer?.TrySetResult(same);
+    }
+
+    [RelayCommand]
+    private void Dismiss()
+    {
+        _pinAnswer?.TrySetResult(false);
+        DismissRequested?.Invoke(TimeSpan.Zero);
+    }
 }

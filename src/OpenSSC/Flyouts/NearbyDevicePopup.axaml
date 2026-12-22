@@ -48,7 +48,7 @@
         <TextBlock Grid.Column="1" Text="OpenSSC · Fast Pair" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         <Button Grid.Column="2" Width="32" Height="28" Padding="0" Margin="0,-4,-8,0"
-                Background="Transparent" BorderThickness="0" ToolTip.Tip="Dismiss"
+                Background="Transparent" BorderThickness="0" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss"
                 Command="{Binding DismissCommand}">
           <TextBlock Classes="Glyph" Text="&#xE711;" FontSize="10" />
         </Button>
@@ -73,7 +73,15 @@
                 Content="Dismiss" Command="{Binding DismissCommand}" IsVisible="{Binding IsIdle}" />
         <Button Grid.ColumnSpan="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="Done" Command="{Binding DismissCommand}" IsVisible="{Binding IsDone}" />
-        <ProgressBar Grid.ColumnSpan="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+        <ProgressBar Grid.ColumnSpan="3" IsIndeterminate="True" IsVisible="{Binding IsWorking}" VerticalAlignment="Center" />
+        <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Content="Yes" Command="{Binding AnswerPinCommand}" IsVisible="{Binding IsAskingAboutPin}">
+          <Button.CommandParameter><x:Boolean>True</x:Boolean></Button.CommandParameter>
+        </Button>
+        <Button Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Content="No" Command="{Binding AnswerPinCommand}" IsVisible="{Binding IsAskingAboutPin}">
+          <Button.CommandParameter><x:Boolean>False</x:Boolean></Button.CommandParameter>
+        </Button>
       </Grid>
     </Grid>
   </Border>

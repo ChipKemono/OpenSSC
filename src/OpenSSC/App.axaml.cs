@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using OpenSSC.Bluetooth.FastPair;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Flyouts;
 using OpenSSC.Services;
@@ -63,17 +64,18 @@ public partial class App : Application
         _registry = new DeviceRegistry(_settings, dialogs, Program.Options.Demo);
         _registry.Notice += (device, notice) => OnDeviceNotice(device, notice);
 
-        _fastPair = new FastPairService(_settings);
-        _fastPair.DeviceOffered += device =>
-        {
-            if (!_exiting) _nearby.Offer(device);
-        };
         if (!Program.Options.Demo)
         {
+            _fastPair = new FastPairService(_settings, new WindowsNearbyDevices());
+            _fastPair.DeviceOffered += device =>
+            {
+                if (!_exiting) _nearby.Offer(device);
+            };
             _fastPair.Apply();
             _registry.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(DeviceRegistry.NeedsQuietRadio)) _fastPair.SetPaused(_registry.NeedsQuietRadio);
+                else if (e.PropertyName == nameof(DeviceRegistry.HasBluetoothProblem) && !_registry.HasBluetoothProblem) _fastPair.Apply();
             };
         }
 
