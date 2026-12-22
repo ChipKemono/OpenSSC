@@ -15,7 +15,17 @@ internal sealed class FakeDialogs(bool confirm = true) : IDialogService
     public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel")
     {
         Asked.Add(title);
+        Messages.Add(message);
         return Task.FromResult(confirm);
+    }
+
+    public List<string> Messages { get; } = [];
+
+    public Task InformAsync(string title, string message)
+    {
+        Asked.Add(title);
+        Messages.Add(message);
+        return Task.CompletedTask;
     }
 
     public Task<int?> ChooseAsync(string title, string message, string first, string second, string cancelText = "Cancel")

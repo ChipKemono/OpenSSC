@@ -204,4 +204,160 @@ public class FeatureTests
         await WaitUntil(() => device.IsConnected && device.Sections.Count > 0);
         await device.DisposeAsync();
     });
+
+    // ------------------------------------------------------------------ problems found on real devices
+
+    [Fact]
+    public Task Speaker_InputOffersOnlyTheSpeakersInputs() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("ULT FIELD 7", SimulatedProfiles.SpeakerGen2("ULT FIELD 7"));
+        var device = await ConnectAsync(endpoint);
+        var input = Visible(device).OfType<ChoiceSettingViewModel>().Single(c => c.Title == "Input");
+
+        Assert.Equal(new byte[] { 0x02, 0x00, 0x01 }, input.Options.Select(o => o.Code));
+        Assert.Equal("Bluetooth", input.Selected?.Label);
+        await device.DisposeAsync();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Speaker_StaminaExplainsItselfBeforeTurningOn(bool confirm) => SingleThreadContext.RunAsync(async () =>
+    {
+        var dialogs = new FakeDialogs(confirm);
+        var endpoint = new SimulatedEndpoint("ULT FIELD 7", SimulatedProfiles.SpeakerGen2("ULT FIELD 7"));
+        var device = await ConnectAsync(endpoint, dialogs);
+        var stamina = Visible(device).OfType<ToggleSettingViewModel>().Single(t => t.Title == "STAMINA mode");
+        Assert.Contains("ULT", stamina.Description);
+        Assert.False(stamina.IsOn);
+
+        stamina.IsOn = true;
+
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table1, confirm ? "98008401" : "98008400"));
+        Assert.Equal("Turn on STAMINA mode?", Assert.Single(dialogs.Asked));
+        Assert.Contains("lighting effects", Assert.Single(dialogs.Messages));
+        // Confirmed: the speaker turns it on. Declined: the switch goes back to what the speaker kept.
+        await WaitUntil(() => stamina.IsOn == confirm);
+        await device.DisposeAsync();
+    });
+
+    [Fact]
+    public Task Speaker_DjPadSendsOneTouchPerClick() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("ULT FIELD 7", SimulatedProfiles.SpeakerGen2("ULT FIELD 7"));
+        var device = await ConnectAsync(endpoint);
+        var dj = Feature<DjEffectViewModel>(device);
+        Assert.True(dj.IsAvailable);
+        Assert.Equal(new byte[] { 0x00, 0x01, 0x02, 0x0B, 0x03, 0x04 }, dj.Effects.Select(e => e.Code));
+        Assert.False(dj.HasEffect);
+
+        dj.PadPressed(0, 0); // ignored while no effect is chosen
+        dj.SelectedEffect = dj.Effects.Single(e => e.Label == "Isolator");
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table2, "780001070A0A0A0A0A0A0A"));
+        Assert.True(dj.HasEffect);
+
+        // A click: touch down where pressed, lift at the same point, and nothing in between.
+        dj.PadPressed(0, 0);
+        dj.PadPressed(0.5, 0.5); // a second press while held is ignored
+        dj.PadReleased();
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table2, "7C000000FF") && Sent(endpoint.Device, ControlTable.Table2, "7C000100FF"));
+        lock (endpoint.Device.Received)
+        {
+            Assert.Equal(2, endpoint.Device.Received.Count(m => m.Id == 0x7C));
+            Assert.DoesNotContain(endpoint.Device.Received, m => m.Id == 0x7C && m[2] == 0x02);
+        }
+        await device.DisposeAsync();
+    });
+
+    [Fact]
+    public Task Gen1_SpeakToChatStaysOnAfterThePreviewNotification() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("WH-1000XM4", SimulatedProfiles.OverEarGen1("WH-1000XM4"));
+        var device = await ConnectAsync(endpoint);
+        var chat = Feature<ConversationDetectionViewModel>(device);
+        Assert.Equal("Speak-to-Chat", chat.Title);
+        Assert.False(chat.IsOn);
+        Assert.True(chat.HasDetails);
+
+        chat.IsOn = true;
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table1, "F8050101"));
+        await Task.Delay(300); // both notifications (on/off, then preview) have arrived
+        Assert.True(chat.IsOn);
+
+        chat.IsOn = false;
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table1, "F8050100"));
+        await Task.Delay(300);
+        Assert.False(chat.IsOn);
+
+        chat.SelectedSensitivity = chat.Sensitivities.Single(s => s.Code == 0x02);
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table1, "FC0500020101"));
+        await device.DisposeAsync();
+    });
+
+    [Fact]
+    public Task Gen1_NcOptimizerStartsAndReportsPressure() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("WH-1000XM4", SimulatedProfiles.OverEarGen1("WH-1000XM4"));
+        var device = await ConnectAsync(endpoint);
+        var optimiser = Feature<NcOptimizerViewModel>(device);
+        Assert.True(optimiser.IsIdle);
+        Assert.False(optimiser.IsExperimental);
+
+        optimiser.StartCommand.Execute(null);
+
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table1, "84010001"));
+        await WaitUntil(() => optimiser.ResultText == "Air pressure 0.9 atm" && optimiser.IsIdle);
+        await device.DisposeAsync();
+    });
+
+    [Fact]
+    public Task Gen1_NamedSettingsAndMultipointConfirmation() => SingleThreadContext.RunAsync(async () =>
+    {
+        var dialogs = new FakeDialogs(confirm: true);
+        var endpoint = new SimulatedEndpoint("WH-1000XM4", SimulatedProfiles.OverEarGen1("WH-1000XM4"));
+        var device = await ConnectAsync(endpoint, dialogs);
+        var settings = device.Sections.SelectMany(s => s.Features).OfType<GeneralSettingViewModel>().ToList();
+
+        var touch = settings.Single(s => s.Title == "Touch controls");
+        Assert.Contains("right earcup", touch.Description);
+        Assert.True(touch.IsOn);
+        var multipoint = settings.Single(s => s.Title == "Multipoint");
+        Assert.Contains("two devices", multipoint.Description);
+        Assert.False(multipoint.IsOn);
+
+        multipoint.IsOn = true;
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table1, "D8D20101"));
+        await WaitUntil(() => Sent(endpoint.Device, ControlTable.Table1, "98010601"));
+        Assert.Equal("Turn on multipoint?", Assert.Single(dialogs.Asked));
+        await Task.Delay(200);
+        Assert.True(multipoint.IsOn);
+        await device.DisposeAsync();
+    });
+
+    [Fact]
+    public Task Gen1_UpscalingIsNamedForTheDseeVersion() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("WH-1000XM4", SimulatedProfiles.OverEarGen1("WH-1000XM4"));
+        var device = await ConnectAsync(endpoint);
+
+        Assert.Contains(Visible(device), f => f is ToggleSettingViewModel { Title: "DSEE Extreme" });
+        Assert.DoesNotContain(Visible(device), f => f.Title.Contains("Upscaling", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("DSEE Extreme active", device.UpscalingText);
+        await device.DisposeAsync();
+    });
+
+    [Theory]
+    [InlineData("ULT FIELD 7")]
+    [InlineData("WH-1000XM4")]
+    public Task DeviceInfo_PlumbingAndFirmwareUpdatesArentCountedAsMissing(string model) => SingleThreadContext.RunAsync(async () =>
+    {
+        var simulated = model == "ULT FIELD 7" ? SimulatedProfiles.SpeakerGen2(model) : SimulatedProfiles.OverEarGen1(model);
+        var device = await ConnectAsync(new SimulatedEndpoint(model, simulated));
+        var info = Feature<DeviceInfoViewModel>(device);
+
+        Assert.Contains(info.Capabilities, c => c.Support == CapabilitySupport.Automatic);
+        Assert.Contains(info.Capabilities, c => c.Support == CapabilitySupport.SonyAppOnly);
+        Assert.DoesNotContain(info.Capabilities, c => c.Support == CapabilitySupport.NotSupported);
+        await device.DisposeAsync();
+    });
 }

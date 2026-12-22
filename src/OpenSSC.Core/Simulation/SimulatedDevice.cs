@@ -31,6 +31,21 @@ public sealed class SimulatedDevice
     /// <summary>Every message the host has sent, oldest first. Useful in tests.</summary>
     public List<ProtocolMessage> Received { get; } = [];
 
+    /// <summary>
+    /// The protocol the device speaks. Music Centre devices set <see cref="FrameHandler"/>, as the reply
+    /// table and handlers here only understand Sound Connect messages.
+    /// </summary>
+    public ControlProtocol Protocol { get; init; } = ControlProtocol.SoundConnect;
+
+    /// <summary>Handles data frames that aren't Sound Connect messages.</summary>
+    public Action<Frame>? FrameHandler { get; set; }
+
+    /// <summary>Runs when a host opens the channel, for devices that speak first.</summary>
+    public Action? Opened { get; set; }
+
+    /// <summary>Every frame passed to <see cref="FrameHandler"/>, oldest first.</summary>
+    public List<Frame> ReceivedFrames { get; } = [];
+
     /// <summary>When true, the device never answers (to test time-outs).</summary>
     public bool Silent { get; set; }
 
@@ -90,8 +105,18 @@ public sealed class SimulatedDevice
         {
             _active?.CloseFromDevice();
             _active = new SimulatedTransport(this);
+            if (!Silent) Opened?.Invoke();
             return _active;
         }
+    }
+
+    /// <summary>Sends a frame of any type.</summary>
+    public void SendFrame(byte frameType, byte[] payload) => _active?.SendToHost(frameType, payload);
+
+    internal void Handle(Frame frame)
+    {
+        lock (ReceivedFrames) ReceivedFrames.Add(frame);
+        if (!Silent) FrameHandler?.Invoke(frame);
     }
 
     /// <summary>Sends an unsolicited message, as a device button press would.</summary>
@@ -186,6 +211,11 @@ public sealed class SimulatedDevice
                 if (ProtocolMessage.FromFrame(frame) is { } message)
                 {
                     try { _device.Handle(this, message); }
+                    catch (Exception ex) { Log.Error("Simulated device handler failed", ex); }
+                }
+                else
+                {
+                    try { _device.Handle(frame); }
                     catch (Exception ex) { Log.Error("Simulated device handler failed", ex); }
                 }
             }

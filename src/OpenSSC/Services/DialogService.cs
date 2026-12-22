@@ -24,6 +24,18 @@ public sealed class DialogService(Func<Window> showMainWindow) : IDialogService
         return await ShowAsync(dialog) == FAContentDialogResult.Primary;
     }
 
+    public async Task InformAsync(string title, string message)
+    {
+        var dialog = new FAContentDialog
+        {
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 440 },
+            CloseButtonText = "OK",
+            DefaultButton = FAContentDialogButton.Close,
+        };
+        await ShowAsync(dialog);
+    }
+
     public async Task<int?> ChooseAsync(string title, string message, string first, string second, string cancelText = "Cancel")
     {
         var dialog = new FAContentDialog

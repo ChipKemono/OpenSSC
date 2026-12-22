@@ -13,7 +13,7 @@ namespace OpenSSC.Core.Sessions;
 /// and device identity. Afterwards features exchange messages through <see cref="IDeviceChannel"/>.
 /// <para>Events are raised on a background thread.</para>
 /// </summary>
-public sealed class DeviceSession : IDeviceChannel, IAsyncDisposable
+public sealed class DeviceSession : IDeviceChannel, IDeviceSession
 {
     private readonly FrameLink _link;
     private readonly SessionOptions _options;

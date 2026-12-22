@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenSSC.Core.Codecs;
 using OpenSSC.Core.Messages;
+using OpenSSC.Core.MusicCentre;
 using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Values;
 using OpenSSC.ViewModels.Features;
@@ -105,6 +106,14 @@ public sealed partial class BatteryViewModel : ObservableObject
         }
         UpdatePrimary(first);
         return true;
+    }
+
+    /// <summary>Applies a reading from a Music Centre device.</summary>
+    public void Apply(MusicCentreBattery reading)
+    {
+        bool first = !HasReading;
+        Update(ref _single, "Battery", new BatteryLevel(reading.Percent, reading.IsCharging ? ChargingState.Charging : ChargingState.NotCharging));
+        UpdatePrimary(first);
     }
 
     private void Update(ref BatteryItemViewModel? item, string label, BatteryLevel? level)

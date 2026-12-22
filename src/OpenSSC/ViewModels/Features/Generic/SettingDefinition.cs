@@ -1,3 +1,4 @@
+using OpenSSC.Core.Catalog;
 using OpenSSC.Core.Messages;
 using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Values;
@@ -48,6 +49,28 @@ public sealed record SettingDefinition
     /// inferred from the protocol's shared conventions. Shown as an "Experimental" badge.
     /// </summary>
     public bool Experimental { get; init; } = true;
+
+    /// <summary>Title and description used instead on speakers (Sony names some features differently there).</summary>
+    public string? SpeakerTitle { get; init; }
+    public string? SpeakerDescription { get; init; }
+
+    /// <summary>A title worked out from the device, such as the name of its upscaling engine; null keeps <see cref="Title"/>.</summary>
+    public Func<FeatureContext, string?>? TitleFor { get; init; }
+
+    /// <summary>
+    /// Looks at every message from the device and returns a better title when one says so (for
+    /// example the upscaling indicator naming the engine); null leaves the title alone.
+    /// </summary>
+    public Func<ProtocolMessage, string?>? TitleFromMessage { get; init; }
+
+    /// <summary>
+    /// For a list setting: the device's capability reply lists the codes it supports, as a count
+    /// followed by the codes (as the speaker lighting-mode list does). Options it doesn't list are hidden.
+    /// </summary>
+    public bool OptionsFromCapability { get; init; }
+
+    /// <summary>For a list setting: the codes a known model supports, used when the device doesn't list them.</summary>
+    public Func<ModelInfo?, IReadOnlyList<byte>?>? ModelOptions { get; init; }
 
     public bool IsToggle => Options is null;
 }

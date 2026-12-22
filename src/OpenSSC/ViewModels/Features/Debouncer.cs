@@ -10,6 +10,9 @@ public sealed class Debouncer(TimeSpan delay, Action action) : IDisposable
     private Timer? _timer;
     private bool _pending;
 
+    /// <summary>True between a trigger and the action it leads to.</summary>
+    public bool IsPending => _pending;
+
     public void Trigger()
     {
         _pending = true;

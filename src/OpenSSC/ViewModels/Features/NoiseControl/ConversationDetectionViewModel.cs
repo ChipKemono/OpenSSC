@@ -9,6 +9,12 @@ namespace OpenSSC.ViewModels.Features.NoiseControl;
 /// Conversation detection: when the wearer starts talking, playback pauses and ambient sound
 /// comes through (spec §4.9). Generation 2 uses system sub-function 0x02 or 0x0C; generation 1
 /// uses 0x05. The extended parameter carries sensitivity, voice emphasis and the return time-out.
+/// <para>
+/// Generation 1 sends two kinds of parameter message for 0x05, told apart by the byte at offset 2:
+/// 0x00 (reply) or 0x01 (notification) carry the on/off state, while 0x02 carries the separate
+/// "preview" switch (public WH-1000XM4 traffic and protocol headers). Reading the preview message as
+/// the main state made the switch turn itself off after every change.
+/// </para>
 /// </summary>
 public sealed partial class ConversationDetectionViewModel : FeatureViewModel
 {
@@ -19,7 +25,7 @@ public sealed partial class ConversationDetectionViewModel : FeatureViewModel
     private ProtocolMessage? _lastExtended;
 
     public ConversationDetectionViewModel(FeatureContext context)
-        : base(context, FeatureSection.NoiseControl, "Conversation detection", Glyphs.Conversation)
+        : base(context, FeatureSection.NoiseControl, "Speak-to-Chat", Glyphs.Conversation)
     {
         Description = "Pauses music and lets voices through when you start talking";
         byte sub = context.IsGen2
@@ -48,6 +54,9 @@ public sealed partial class ConversationDetectionViewModel : FeatureViewModel
     /// <summary>Generation-1 layouts put a fixed byte before each value.</summary>
     private int ValueBase => Context.IsGen2 ? 2 : 3;
 
+    /// <summary>Generation 1: parameter type 0x02 is the preview switch, not the feature itself.</summary>
+    private const byte Gen1PreviewParameter = 0x02;
+
     public override IEnumerable<OutgoingMessage> InitialQueries()
     {
         if (Context.IsGen2 && _address.SubFunction == 0x02)
@@ -64,7 +73,8 @@ public sealed partial class ConversationDetectionViewModel : FeatureViewModel
             for (int i = 0; i < 3; i++)
                 Timeouts[i] = new ValueOption((byte)i, $"{ControlValues.ConversationTimeoutName((byte)i)} ({m[3 + i]})");
         }
-        else if (_address.IsParameter(m) && m.ByteAt(ValueBase) is { } value && OnOff.Decode(value, _coding) is { } on)
+        else if (_address.IsParameter(m) && !(!Context.IsGen2 && m.ByteAt(2) == Gen1PreviewParameter) &&
+                 m.ByteAt(ValueBase) is { } value && OnOff.Decode(value, _coding) is { } on)
         {
             _lastParameter = m;
             IsOn = on;
@@ -93,7 +103,7 @@ public sealed partial class ConversationDetectionViewModel : FeatureViewModel
     {
         if (IsApplyingDeviceState || _lastParameter is null) return;
         var payload = _address.ToSet(_lastParameter);
-        if (!Context.IsGen2) payload[2] = 0x01; // generation-1 sets carry 0x01 before the value
+        if (!Context.IsGen2) payload[2] = 0x01; // generation-1 sets carry 0x01 (the on/off parameter) before the value
         payload[ValueBase] = OnOff.Encode(value, _coding);
         Send(_address.Table, payload);
     }

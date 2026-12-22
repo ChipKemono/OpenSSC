@@ -6,8 +6,10 @@ namespace OpenSSC.Core.Framing;
 /// </summary>
 public static class FrameType
 {
+    /// <summary>Music Centre "Tandem" messages, used by older speakers, soundbars and audio systems.</summary>
     public const byte Generic = 0x00;
     public const byte Ack = 0x01;
+    /// <summary>Music Centre "MC1" messages, used by later Music Centre speakers.</summary>
     public const byte SpeakerTable1 = 0x02;
     public const byte HomeTheatre = 0x07;
     public const byte SubProtocolA = 0x09;

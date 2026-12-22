@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Lighting"
+             x:Class="OpenSSC.Views.Features.DjEffectView"
+             x:DataType="vm:DjEffectViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+        <ComboBox MinWidth="200" ItemsSource="{Binding Effects}" SelectedItem="{Binding SelectedEffect}"
+                  IsEnabled="{Binding IsEnabled}" />
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+
+    <c:FASettingsExpanderItem IsVisible="{Binding HasEffect}">
+      <!-- The DJ pad: hold and drag for isolator, flanger and custom EQ; tap for sampler sounds. -->
+      <Border x:Name="Pad" Height="180" CornerRadius="8" Margin="0,4" Cursor="Hand"
+              Background="{DynamicResource ControlFillColorSecondaryBrush}"
+              BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+              IsEnabled="{Binding IsEnabled}">
+        <Panel>
+          <Rectangle Width="1" HorizontalAlignment="Center" Fill="{DynamicResource ControlStrokeColorDefaultBrush}" />
+          <Rectangle Height="1" VerticalAlignment="Center" Fill="{DynamicResource ControlStrokeColorDefaultBrush}" />
+          <TextBlock Text="{Binding PadHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" IsHitTestVisible="False" />
+          <Ellipse x:Name="Touch" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   Fill="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.85"
+                   IsVisible="{Binding IsPadActive}" IsHitTestVisible="False" />
+        </Panel>
+      </Border>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

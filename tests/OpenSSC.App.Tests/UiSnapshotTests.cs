@@ -25,6 +25,7 @@ public static class TestAppBuilder
 /// binding, or a view bound to the wrong view-model) and writes PNG snapshots to snapshots/ so
 /// the layout can be reviewed without hardware.
 /// </summary>
+[Collection("Headless UI")]
 public class UiSnapshotTests
 {
     [Fact]
@@ -50,7 +51,7 @@ public class UiSnapshotTests
             };
             window.Show();
 
-            await TestSupport.WaitUntil(() => registry.Devices.Count == 4 &&
+            await TestSupport.WaitUntil(() => registry.Devices.Count == 7 &&
                 registry.Devices.Where(d => d.Endpoint.IsConnected).All(d => d.IsConnected && !d.IsLoadingFeatures), seconds: 20);
             await Task.Delay(400);
 

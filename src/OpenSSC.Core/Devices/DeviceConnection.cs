@@ -1,5 +1,7 @@
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Messages;
+using OpenSSC.Core.MusicCentre.Mc1;
+using OpenSSC.Core.MusicCentre.Tandem;
 using OpenSSC.Core.Sessions;
 
 namespace OpenSSC.Core.Devices;
@@ -67,7 +69,7 @@ public sealed class DeviceConnection : IAsyncDisposable
 
     public IDeviceEndpoint Endpoint { get; }
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
-    public DeviceSession? Session { get; private set; }
+    public IDeviceSession? Session { get; private set; }
     public OpenedTransport? Transport { get; private set; }
     public string? ErrorMessage { get; private set; }
 
@@ -75,9 +77,9 @@ public sealed class DeviceConnection : IAsyncDisposable
     public event Action<ConnectionState, ConnectionState>? StateChanged;
 
     /// <summary>Raised when a session becomes operational; features are built from it.</summary>
-    public event Action<DeviceSession>? SessionReady;
+    public event Action<IDeviceSession>? SessionReady;
 
-    /// <summary>Every message from the current session's device.</summary>
+    /// <summary>Every Sound Connect message from the current session's device.</summary>
     public event Action<ProtocolMessage>? MessageReceived;
 
     /// <summary>Connects now if the device is already connected over Bluetooth.</summary>
@@ -138,11 +140,7 @@ public sealed class DeviceConnection : IAsyncDisposable
             return;
         }
 
-        var session = new DeviceSession(opened.Transport, opened.Generation, Endpoint.Name, _options.Session);
-        session.MessageReceived += message => Post(() =>
-        {
-            if (ReferenceEquals(Session, session)) MessageReceived?.Invoke(message);
-        });
+        var session = CreateSession(opened);
         session.Closed += () => Post(() => OnSessionClosed(session));
         Session = session;
         Transport = opened;
@@ -167,6 +165,24 @@ public sealed class DeviceConnection : IAsyncDisposable
         SessionReady?.Invoke(session);
     }
 
+    private IDeviceSession CreateSession(OpenedTransport opened)
+    {
+        switch (opened.Protocol)
+        {
+            case ControlProtocol.MusicCentreTandem:
+                return new TandemSession(opened.Transport, Endpoint.Name, _options.Session);
+            case ControlProtocol.MusicCentreMc1:
+                return new Mc1Session(opened.Transport, Endpoint.Name, _options.Session);
+            default:
+                var session = new DeviceSession(opened.Transport, opened.Generation, Endpoint.Name, _options.Session);
+                session.MessageReceived += message => Post(() =>
+                {
+                    if (ReferenceEquals(Session, session)) MessageReceived?.Invoke(message);
+                });
+                return session;
+        }
+    }
+
     /// <summary>Closes the control channel. Does not touch the Bluetooth audio connection.</summary>
     public async Task DisconnectAsync()
     {
@@ -187,7 +203,7 @@ public sealed class DeviceConnection : IAsyncDisposable
         return ConnectAsync();
     }
 
-    private void OnSessionClosed(DeviceSession session)
+    private void OnSessionClosed(IDeviceSession session)
     {
         if (!ReferenceEquals(Session, session)) return;
         Session = null;
@@ -195,7 +211,7 @@ public sealed class DeviceConnection : IAsyncDisposable
 
         if (Endpoint.IsConnected)
         {
-            ErrorMessage = "The device closed the settings connection. This usually means another app, such as Sony Sound Connect on a phone, is using it. Reconnecting automatically.";
+            ErrorMessage = session.CloseReason ?? "The device closed the settings connection. This usually means another app, such as Sony Sound Connect or Music Center on a phone, is using it. Reconnecting automatically.";
             SetState(ConnectionState.Failed);
             ScheduleReconnect();
         }

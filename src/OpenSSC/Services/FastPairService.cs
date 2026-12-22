@@ -14,7 +14,7 @@ public sealed class FastPairService : IDisposable
 {
     private static readonly TimeSpan SearchCooldown = TimeSpan.FromSeconds(25);
     private static readonly TimeSpan OfferCooldown = TimeSpan.FromMinutes(3);
-    private static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(20);
 
     private readonly SynchronizationContext _ui = SynchronizationContext.Current ?? new SynchronizationContext();
     private readonly AppSettings _settings;
@@ -22,6 +22,7 @@ public sealed class FastPairService : IDisposable
     private readonly Dictionary<string, DateTime> _offered = new();
     private DateTime _lastSearch = DateTime.MinValue;
     private bool _searching;
+    private bool _paused;
 
     public FastPairService(AppSettings settings)
     {
@@ -36,15 +37,24 @@ public sealed class FastPairService : IDisposable
     /// <summary>Raised on the UI thread with a device ready to be offered.</summary>
     public event Action<NearbyDeviceViewModel>? DeviceOffered;
 
+    /// <summary>Stops scanning for now without changing the user's setting.</summary>
+    public void SetPaused(bool paused)
+    {
+        if (_paused == paused) return;
+        _paused = paused;
+        if (_settings.FastPairPopups) Log.Info(paused ? "Fast Pair paused while a Music Centre device is connected" : "Fast Pair resumed");
+        Apply();
+    }
+
     public void Apply()
     {
-        if (_settings.FastPairPopups) _scanner.Start();
+        if (_settings.FastPairPopups && !_paused) _scanner.Start();
         else _scanner.Stop();
     }
 
     private async Task OnAdvertAsync(FastPairAdvertisement advert)
     {
-        if (_searching || DateTime.UtcNow - _lastSearch < SearchCooldown || !_settings.FastPairPopups) return;
+        if (_searching || DateTime.UtcNow - _lastSearch < SearchCooldown || !_settings.FastPairPopups || _paused) return;
         _searching = true;
         _lastSearch = DateTime.UtcNow;
         string? known = advert.ModelId is { } id && _settings.FastPairModels.TryGetValue(id, out var model) ? model : null;

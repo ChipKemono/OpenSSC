@@ -38,4 +38,8 @@ public interface IDeviceEndpoint
 /// <summary>An open control channel and what was learned while opening it.</summary>
 /// <param name="Generation">The generation implied by the service that was found, if any.</param>
 /// <param name="Description">Short text for the device information panel, e.g. "RFCOMM channel 9".</param>
-public sealed record OpenedTransport(IByteTransport Transport, TransportKind Kind, ProtocolGeneration? Generation, string Description);
+public sealed record OpenedTransport(IByteTransport Transport, TransportKind Kind, ProtocolGeneration? Generation, string Description)
+{
+    /// <summary>The protocol behind the service that was opened.</summary>
+    public ControlProtocol Protocol { get; init; } = ControlProtocol.SoundConnect;
+}

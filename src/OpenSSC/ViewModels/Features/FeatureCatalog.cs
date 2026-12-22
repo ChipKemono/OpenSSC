@@ -18,6 +18,19 @@ namespace OpenSSC.ViewModels.Features;
 /// setting, add its view-model here (or a definition to <see cref="SettingDefinitions"/>).
 /// <para>Within a tab, cards appear in the order they are created here.</para>
 /// </summary>
+/// <summary>How OpenSSC covers one declared capability.</summary>
+public enum CapabilitySupport
+{
+    /// <summary>A card or indicator in OpenSSC.</summary>
+    Supported,
+    /// <summary>Part of how the connection works; nothing to control.</summary>
+    Automatic,
+    /// <summary>Firmware updates, which OpenSSC leaves to Sony's app.</summary>
+    SonyAppOnly,
+    /// <summary>A feature OpenSSC has no control for yet.</summary>
+    NotSupported,
+}
+
 public static class FeatureCatalog
 {
     private const ControlTable T1 = ControlTable.Table1;
@@ -49,6 +62,7 @@ public static class FeatureCatalog
 
         // Lights
         Add(LightingViewModel.AppliesTo(c), () => new LightingViewModel(c));
+        Add(DjEffectViewModel.AppliesTo(c), () => new DjEffectViewModel(c));
 
         // Connections
         Add(PairedHostsViewModel.AppliesTo(c), () => new PairedHostsViewModel(c));
@@ -86,6 +100,31 @@ public static class FeatureCatalog
         }
     }
 
+    /// <summary>How OpenSSC covers a capability the device declared (shown in the device information card).</summary>
+    public static CapabilitySupport Support(ProtocolGeneration generation, ControlTable table, byte id)
+    {
+        if (IsHandled(generation, table, id)) return CapabilitySupport.Supported;
+        if (IsFirmwareUpdate(generation, table, id)) return CapabilitySupport.SonyAppOnly;
+        if (IsAutomatic(generation, table, id)) return CapabilitySupport.Automatic;
+        return CapabilitySupport.NotSupported;
+    }
+
+    private static bool IsFirmwareUpdate(ProtocolGeneration generation, ControlTable table, byte id) =>
+        table == T1 && (generation == ProtocolGeneration.Gen2 ? id is 0x30 or 0x32 or (>= 0x34 and <= 0x38) : id == 0x30);
+
+    /// <summary>
+    /// Capabilities that are part of how the link works rather than settings: status summaries,
+    /// keep-alives, LE set-up, reconnection requests, logs, LE Audio plumbing and the like. OpenSSC
+    /// needs no control for them (spec §5.1).
+    /// </summary>
+    private static bool IsAutomatic(ProtocolGeneration generation, ControlTable table, byte id) => (generation, table) switch
+    {
+        (ProtocolGeneration.Gen2, T1) => id is 0x10 or 0x11 or (>= 0x14 and <= 0x1A) or 0x1C or 0x1D or 0x27
+            or 0x40 or 0x41 or 0x43 or 0x44 or (>= 0x45 and <= 0x4F) or (>= 0xC1 and <= 0xC3),
+        (ProtocolGeneration.Gen2, T2) => id is 0x21 or 0x24 or 0x60 or 0x61 or 0x63 or 0x64 or 0x6F,
+        _ => id is 0x14 or 0x17 or 0x22 or 0x23 or 0x92 or 0xC1,
+    };
+
     /// <summary>True when OpenSSC has a control or indicator for the capability (shown in the device information card).</summary>
     public static bool IsHandled(ProtocolGeneration generation, ControlTable table, byte id)
     {
@@ -96,12 +135,12 @@ public static class FeatureCatalog
 
         return (generation, table) switch
         {
-            (ProtocolGeneration.Gen2, T1) => id is 0x12 or 0x13 or (>= 0x20 and <= 0x25) or (>= 0x28 and <= 0x2A)
+            (ProtocolGeneration.Gen2, T1) => id is 0x12 or 0x13 or 0x1B or (>= 0x20 and <= 0x25) or (>= 0x28 and <= 0x2A)
                 or (>= 0x50 and <= 0x55) or 0x57 or 0x61 or (>= 0x64 and <= 0x67) or (>= 0x6A and <= 0x6D)
                 or (>= 0x80 and <= 0x82) or (>= 0x90 and <= 0x94) or (>= 0xA1 and <= 0xA4) or (>= 0xD1 and <= 0xD4)
                 or 0xF2 or 0xF3 or 0xF8 or 0xF9 or 0xFC or 0xFE,
-            (ProtocolGeneration.Gen2, T2) => id is 0x23 or 0x30 or 0x32 or 0x33 or 0xFC,
-            _ => id is 0x11 or 0x13 or 0x15 or 0x18 or 0x21 or 0x38 or (>= 0x51 and <= 0x53) or (>= 0x61 and <= 0x63)
+            (ProtocolGeneration.Gen2, T2) => id is 0x23 or 0x30 or 0x32 or 0x33 or 0x70 or 0x73 or 0xFC,
+            _ => id is 0x11 or 0x12 or 0x13 or 0x15 or 0x18 or 0x21 or 0x38 or (>= 0x51 and <= 0x53) or (>= 0x61 and <= 0x63)
                 or 0x81 or (>= 0xD1 and <= 0xD3) or 0xF4 or 0xF5 or 0xF6,
         };
     }

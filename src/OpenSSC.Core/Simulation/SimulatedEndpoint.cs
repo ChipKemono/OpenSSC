@@ -41,6 +41,9 @@ public sealed class SimulatedEndpoint : IDeviceEndpoint
     public Task<OpenedTransport> OpenControlTransportAsync(CancellationToken cancellationToken)
     {
         if (!_isConnected) throw new InvalidOperationException("The simulated device is not connected.");
-        return Task.FromResult(new OpenedTransport(Device.Connect(), TransportKind.Simulated, Device.Generation, "Simulated"));
+        return Task.FromResult(new OpenedTransport(Device.Connect(), TransportKind.Simulated, Device.Generation, "Simulated")
+        {
+            Protocol = Device.Protocol,
+        });
     }
 }

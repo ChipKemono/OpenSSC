@@ -61,6 +61,21 @@ public sealed record SessionOptions
     public TimeSpan ReplyTimeout { get; init; } = TimeSpan.FromMilliseconds(2500);
 
     public TimeSpan AckTimeout { get; init; } = Link.FrameLink.DefaultAckTimeout;
+
+    /// <summary>
+    /// How long to let a Music Centre device introduce itself before asking it to. These devices speak
+    /// first when the channel opens.
+    /// </summary>
+    public TimeSpan IntroductionDelay { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>How long a Music Centre device may take to describe all of its settings.</summary>
+    public TimeSpan DescriptionTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long after leaving the Bluetooth input to check that a Music Centre device is still there.
+    /// An HT-MT300 goes silent about 3.5 seconds after, and Windows takes 20 more to notice.
+    /// </summary>
+    public TimeSpan SourceCheckDelay { get; init; } = TimeSpan.FromSeconds(6);
 }
 
 /// <summary>Raised when a session cannot reach the operational state.</summary>

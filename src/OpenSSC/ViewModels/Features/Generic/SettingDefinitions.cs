@@ -26,29 +26,48 @@ public static class SettingDefinitions
     private static IReadOnlyList<ValueOption> SyncOffsets { get; } =
         Enumerable.Range(0, 6).Select(i => new ValueOption((byte)i, $"{i * 10} ms")).ToArray();
 
+    private const string UpscalingFallback = "DSEE upscaling";
+    private const string UpscalingDescription = "Upscales compressed music to restore detail lost in compression";
+
+    /// <summary>The model's DSEE version, from the catalogue, until the device names it itself.</summary>
+    private static string? UpscalingTitle(FeatureContext c) => c.Model?.Upscaling;
+
+    /// <summary>Generation 2 upscaling indicator: common status 0x13 / 0x15, sub-function 0x03, variant at offset 2.</summary>
+    private static string? Gen2UpscalingIndicator(ProtocolMessage m) =>
+        m.Table == ControlTable.Table1 && m.Id is 0x13 or 0x15 && m.SubFunction == 0x03 && m.ByteAt(2) is { } v
+            ? CommonValues.UpscalingName(v) : null;
+
+    /// <summary>Generation 1 upscaling indicator: reply 0x15 / notification 0x17, variant at offset 2.</summary>
+    private static string? Gen1UpscalingIndicator(ProtocolMessage m) =>
+        m.Table == ControlTable.Table1 && m.Id is Gen1Table1.UpscalingIndicatorReply or Gen1Table1.UpscalingIndicatorNotify &&
+        m.ByteAt(2) is { } v ? CommonValues.UpscalingName(v) : null;
+
     public static IReadOnlyList<SettingDefinition> All { get; } =
     [
         // ---------------------------------------------------------------- Sound
         new()
         {
-            Title = "Upscaling", Description = "Restores detail lost when music is compressed",
+            Title = UpscalingFallback, Description = UpscalingDescription,
             Glyph = Glyphs.Music, Section = FeatureSection.Sound, Generation = G2,
             Address = T1(Gen2Table1.Audio, 0x01), Capabilities = [0xE2], Coding = OnOffCoding.OneIsOn,
             ExclusiveGroup = "upscaling", Experimental = false,
+            TitleFor = UpscalingTitle, TitleFromMessage = Gen2UpscalingIndicator,
         },
         new()
         {
-            Title = "Upscaling", Description = "Restores detail lost when music is compressed",
+            Title = UpscalingFallback, Description = UpscalingDescription,
             Glyph = Glyphs.Music, Section = FeatureSection.Sound, Generation = G2,
             Address = T1(Gen2Table1.Audio, 0x0B), Capabilities = [0xED], Coding = OnOffCoding.OneIsOn,
             ExclusiveGroup = "upscaling",
+            TitleFor = UpscalingTitle, TitleFromMessage = Gen2UpscalingIndicator,
         },
         new()
         {
-            Title = "Upscaling", Description = "Restores detail lost when music is compressed",
+            Title = UpscalingFallback, Description = UpscalingDescription,
             Glyph = Glyphs.Music, Section = FeatureSection.Sound, Generation = G1,
             Address = T1(Gen1Table1.Audio, 0x02), Capabilities = [0xE2], ValueOffset = 3, Coding = OnOffCoding.OneIsOn,
             Experimental = false,
+            TitleFor = UpscalingTitle, TitleFromMessage = Gen1UpscalingIndicator,
         },
         new()
         {
@@ -207,19 +226,6 @@ public static class SettingDefinitions
             Glyph = Glyphs.Palette, Section = FeatureSection.Lighting, Generation = G2,
             Address = T2(Gen2Table2.System, 0x10), Capabilities = [0xFE], Options = SpeakerValues.DefaultLightingColours,
         },
-        new()
-        {
-            Title = "DJ effect", Description = "Isolator, flanger and sampler sounds",
-            Glyph = Glyphs.MusicNote, Section = FeatureSection.Lighting, Generation = G2,
-            Address = T2(Gen2Table2.Party, 0x00), Capabilities = [0x70], Options = SpeakerValues.DjEffects, ExclusiveGroup = "dj",
-        },
-        new()
-        {
-            Title = "DJ effect", Description = "Isolator, flanger and sampler sounds",
-            Glyph = Glyphs.MusicNote, Section = FeatureSection.Lighting, Generation = G2,
-            Address = T2(Gen2Table2.Party, 0x03), Capabilities = [0x73], Options = SpeakerValues.DjEffects, ExclusiveGroup = "dj",
-        },
-
         // ---------------------------------------------------------------- Connections
         new()
         {
@@ -250,6 +256,7 @@ public static class SettingDefinitions
             Title = "Input", Description = "Where the speaker takes its sound from",
             Glyph = Glyphs.Input, Section = FeatureSection.Connections, Generation = G2,
             Address = T2(Gen2Table2.System, 0x0C), Capabilities = [0xFA], Options = SpeakerValues.InputSources,
+            OptionsFromCapability = true, ModelOptions = m => m?.InputSources,
         },
         new()
         {
@@ -318,6 +325,8 @@ public static class SettingDefinitions
         new()
         {
             Title = "Extended battery life", Description = "Makes the battery last longer by limiting some features",
+            SpeakerTitle = "STAMINA mode",
+            SpeakerDescription = "Turns off ULT sound modes and the lighting effects to make the battery last longer",
             Glyph = Glyphs.Leaf, Section = FeatureSection.Power, Generation = G2,
             Address = T1(Gen2Table1.Power, 0x0E), Capabilities = [0x2E],
         },

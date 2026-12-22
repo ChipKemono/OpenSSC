@@ -7,8 +7,9 @@ using OpenSSC.ViewModels;
 namespace OpenSSC.Flyouts;
 
 /// <summary>
-/// Windows 11 style OSD flyout. Click-through, never activated, always on top, bottom-centre above the taskbar.
-/// One instance is reused: a new notice replaces the current one and restarts the timer, like the system OSD.
+/// Windows 11 style OSD flyout. Click-through, never activated, always on top, bottom-centre above the
+/// taskbar of the monitor you're working on. One instance is reused: a new notice replaces the current
+/// one and restarts the timer, like the system OSD.
 /// </summary>
 public partial class FlyoutWindow : Window
 {
@@ -57,6 +58,7 @@ public partial class FlyoutWindow : Window
             Dispatcher.UIThread.Post(() =>
             {
                 Reposition();
+                RaiseToTop();
                 RestoreTransitions();
                 Surface.Opacity = 1;
                 Surface.RenderTransform = TransformOperations.Parse("none");
@@ -64,7 +66,7 @@ public partial class FlyoutWindow : Window
         }
         else
         {
-            Dispatcher.UIThread.Post(Reposition, DispatcherPriority.Render);
+            Dispatcher.UIThread.Post(() => { Reposition(); RaiseToTop(); }, DispatcherPriority.Render);
             Surface.Opacity = 1;
             Surface.RenderTransform = TransformOperations.Parse("none");
         }
@@ -96,10 +98,15 @@ public partial class FlyoutWindow : Window
         ];
     }
 
-    /// <summary>Bottom-centre of the primary screen, 24 px above the taskbar (as the system OSD).</summary>
+    private void RaiseToTop()
+    {
+        if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0) Win32.BringToTopmost(hwnd);
+    }
+
+    /// <summary>Bottom-centre of the screen you're working on, 24 px above the taskbar (as the system OSD).</summary>
     private void Reposition()
     {
-        var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
+        var screen = FlyoutScreens.Current(this);
         if (screen is null) return;
         var area = screen.WorkingArea;
         double scale = screen.Scaling;

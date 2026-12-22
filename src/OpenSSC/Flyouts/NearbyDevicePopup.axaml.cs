@@ -45,6 +45,7 @@ public partial class NearbyDevicePopup : Window
         Dispatcher.UIThread.Post(() =>
         {
             Reposition();
+            if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0) Win32.BringToTopmost(hwnd);
             Surface.Opacity = 1;
             Surface.RenderTransform = TransformOperations.Parse("none");
         }, DispatcherPriority.Render);
@@ -74,7 +75,7 @@ public partial class NearbyDevicePopup : Window
     /// <summary>Bottom-right, 12 px from the work area edges.</summary>
     private void Reposition()
     {
-        var screen = Screens.Primary ?? Screens.All.FirstOrDefault();
+        var screen = FlyoutScreens.Current(this);
         if (screen is null) return;
         var area = screen.WorkingArea;
         double scale = screen.Scaling;

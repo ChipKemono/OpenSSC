@@ -68,7 +68,14 @@ public partial class App : Application
         {
             if (!_exiting) _nearby.Offer(device);
         };
-        if (!Program.Options.Demo) _fastPair.Apply();
+        if (!Program.Options.Demo)
+        {
+            _fastPair.Apply();
+            _registry.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(DeviceRegistry.NeedsQuietRadio)) _fastPair.SetPaused(_registry.NeedsQuietRadio);
+            };
+        }
 
         var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, ExitAsync);
         _mainViewModel = new MainWindowViewModel(_registry, settingsViewModel);

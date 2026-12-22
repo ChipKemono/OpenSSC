@@ -161,6 +161,23 @@ public class CodecTests
     }
 
     [Fact]
+    public void GeneralSetting_Gen1ReadsIdentifiersAndTheKindAfterThem()
+    {
+        static string Text(string t) => $"{t.Length:X2}" + Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(t));
+        var onOff = GeneralSettingCodec.DecodeCapability(T1("D1D2" + "02" + Text("MULTIPOINT_SETTING") + Text("MULTIPOINT_SETTING_SUMMARY") + "01"), generation1: true)!;
+        var list = GeneralSettingCodec.DecodeCapability(T1("D1D1" + "01" + Text("Sound mode") + Text("Pick one") + "02"), generation1: true)!;
+
+        Assert.Equal("MULTIPOINT_SETTING", onOff.TitleKey);
+        Assert.Equal("Multipoint setting", onOff.Title);
+        Assert.Null(onOff.Summary);
+        Assert.True(onOff.SummaryIsKey);
+        Assert.Equal(GeneralSettingKind.OnOff, onOff.Kind);
+        Assert.Equal("Sound mode", list.Title);
+        Assert.Equal("Pick one", list.Summary);
+        Assert.Equal(GeneralSettingKind.List, list.Kind);
+    }
+
+    [Fact]
     public void SettingAddress_ToSetKeepsUnknownFields()
     {
         var address = new SettingAddress(ControlTable.Table1, 0xF0, 0x02);

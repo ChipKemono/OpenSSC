@@ -2,15 +2,18 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenSSC.Core.Catalog;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Messages;
+using OpenSSC.Core.MusicCentre;
 using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Transport;
 using OpenSSC.Core.Values;
 using OpenSSC.Services;
 using OpenSSC.ViewModels.Features;
 using OpenSSC.ViewModels.Features.General;
+using OpenSSC.ViewModels.Features.MusicCentre;
 
 namespace OpenSSC.ViewModels;
 
@@ -33,6 +36,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     private readonly Dictionary<FeatureSection, FeatureSectionViewModel> _sectionsByKind = new();
     private CancellationTokenSource? _sessionCts;
     private DeviceSession? _session;
+    private MusicCentreSession? _musicCentre;
 
     public DeviceViewModel(IDeviceEndpoint endpoint, DeviceServices services, DeviceConnectionOptions? options = null)
     {
@@ -42,7 +46,12 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         Battery = new BatteryViewModel(RaiseNotice);
         _connection = new DeviceConnection(endpoint, options);
         _connection.StateChanged += OnConnectionStateChanged;
-        _connection.SessionReady += session => _ = OnSessionReadyAsync(session);
+        _connection.SessionReady += session => _ = session switch
+        {
+            DeviceSession soundConnect => OnSessionReadyAsync(soundConnect),
+            MusicCentreSession musicCentre => OnMusicCentreReadyAsync(musicCentre),
+            _ => Task.CompletedTask,
+        };
         _connection.MessageReceived += OnMessage;
         endpoint.NameChanged += (_, _) => Post(() => Name = endpoint.Name);
     }
@@ -50,7 +59,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     public IDeviceEndpoint Endpoint { get; }
     public string Id => Endpoint.Id;
     public BatteryViewModel Battery { get; }
-    public string Glyph => Glyphs.ForCategory(Endpoint.Model?.Category);
+    public string Glyph => Glyphs.ForCategory(Endpoint.Model?.Category ?? ModelCatalog.GuessFamily(Endpoint.Name));
 
     /// <summary>
     /// The model, when it adds something to the name: "SRS-ULT70" under "ULT FIELD 7", or the model
@@ -78,6 +87,12 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] private string? _codec;
     [ObservableProperty] private string? _upscalingText;
     [ObservableProperty] private bool _isLoadingFeatures;
+
+    /// <summary>
+    /// True while a Music Centre session is open. An HT-MT300 lost its Bluetooth link within a minute
+    /// when the PC was also scanning for Fast Pair adverts, so scanning pauses meanwhile.
+    /// </summary>
+    [ObservableProperty] private bool _needsQuietRadio;
 
     public bool IsConnected => State == ConnectionState.Connected;
     public bool IsConnecting => State == ConnectionState.Connecting;
@@ -112,7 +127,11 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     private void OnConnectionStateChanged(ConnectionState previous, ConnectionState state)
     {
         // Clear the cards before announcing the new state, so nothing shows stale controls.
-        if (state != ConnectionState.Connected) TearDownFeatures();
+        if (state != ConnectionState.Connected)
+        {
+            TearDownFeatures();
+            NeedsQuietRadio = false;
+        }
         ErrorMessage = _connection.ErrorMessage;
         State = state;
         if (previous == ConnectionState.Connected && state == ConnectionState.Disconnected)
@@ -135,10 +154,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         RefreshSections();
 
         // Header first, then each card's queries. Replies arrive through OnMessage.
-        IsLoadingFeatures = true;
-        var firstBattery = new TaskCompletionSource();
-        Battery.FirstReading += OnFirstBattery;
-        try
+        await LoadAsync(async () =>
         {
             var queries = BatteryViewModel.Queries(context).Concat(HeaderQueries(context)).Concat(_features.SelectMany(f => f.InitialQueries()));
             foreach (var query in queries)
@@ -146,18 +162,87 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
                 if (ct.IsCancellationRequested || !session.IsOpen) return;
                 await session.SendAsync(query.Table, query.Payload, ct);
             }
+        }, ct);
+
+        await PollBatteryAsync(async () =>
+        {
+            foreach (var query in BatteryViewModel.Queries(context)) await session.SendAsync(query.Table, query.Payload, ct);
+        }, ct);
+    }
+
+    /// <summary>
+    /// Builds the cards of a Music Centre device from the settings it described. Also runs again when
+    /// the device starts over and describes itself anew.
+    /// </summary>
+    private async Task OnMusicCentreReadyAsync(MusicCentreSession session)
+    {
+        bool isRestart = ReferenceEquals(_musicCentre, session);
+        TearDownFeatures();
+        _musicCentre = session;
+        NeedsQuietRadio = true;
+        _sessionCts = new CancellationTokenSource();
+        var ct = _sessionCts.Token;
+        ReportedModel = session.Identity.ModelName;
+        FirmwareVersion = session.Identity.FirmwareVersion;
+
+        var controls = session.Controls;
+        var context = new FeatureContext(NoSoundConnectChannel.Instance, session.Identity, Endpoint.Model, Name, _services.Dialogs, RaiseNotice,
+            _services.LocalAdapterAddress());
+        var details = new DeviceDetails(null, _connection.Transport?.Description, Endpoint.Address)
+        {
+            ProtocolName = session.ProtocolDescription,
+            SettingCount = controls.Count,
+        };
+        foreach (var card in DeviceControlGroupViewModel.Create(context, session, controls)) AddFeature(card);
+        AddFeature(new DeviceInfoViewModel(context, details));
+        RefreshSections();
+
+        if (!isRestart)
+        {
+            session.ControlChanged += (control, state) => Post(() =>
+            {
+                if (!ReferenceEquals(_musicCentre, session)) return;
+                foreach (var card in _features.OfType<DeviceControlGroupViewModel>()) card.Apply(control, state);
+            });
+            session.BatteryChanged += battery => Post(() =>
+            {
+                if (ReferenceEquals(_musicCentre, session)) Battery.Apply(battery);
+            });
+            session.Restarted += () => Post(() =>
+            {
+                if (ReferenceEquals(_musicCentre, session)) _ = OnMusicCentreReadyAsync(session);
+            });
+        }
+
+        await LoadAsync(async () =>
+        {
+            await session.RefreshBatteryAsync(ct);
+            await session.RefreshAsync(ct);
+        }, ct, announce: !isRestart);
+
+        await PollBatteryAsync(() => session.RefreshBatteryAsync(ct), ct);
+    }
+
+    /// <summary>Reads the device's state, then shows the "connected" flyout.</summary>
+    private async Task LoadAsync(Func<Task> readState, CancellationToken ct, bool announce = true)
+    {
+        IsLoadingFeatures = true;
+        var firstBattery = new TaskCompletionSource();
+        Battery.FirstReading += OnFirstBattery;
+        try
+        {
+            await readState();
         }
         finally
         {
-            IsLoadingFeatures = false;
+            // After a tear-down, the flag belongs to whatever came next.
+            if (!ct.IsCancellationRequested) IsLoadingFeatures = false;
         }
-
-        _ = PollBatteryAsync(session, context, ct);
 
         // Show the "connected" flyout once the battery level is known, or after a few seconds.
         await Task.WhenAny(firstBattery.Task, Task.Delay(3000, CancellationToken.None));
         Battery.FirstReading -= OnFirstBattery;
-        if (ct.IsCancellationRequested || State != ConnectionState.Connected) return;
+        if (!announce || ct.IsCancellationRequested || State != ConnectionState.Connected) return;
         RaiseNotice(Battery.PrimaryLevel is { } level
             ? new DeviceNotice(NoticeKind.Connected, Glyph, Progress: level, Value: $"{level}%")
             : new DeviceNotice(NoticeKind.Connected, Glyph, Text: "Connected"));
@@ -172,20 +257,19 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
             if (c.Supports(ControlTable.Table1, 0x12)) yield return new(ControlTable.Table1, [0x12, 0x02]); // active codec
             if (c.Supports(ControlTable.Table1, 0x13)) yield return new(ControlTable.Table1, [0x12, 0x03]); // upscaling indicator
         }
-        else if (c.Supports(ControlTable.Table1, 0x13))
+        else
         {
-            yield return new(ControlTable.Table1, [MessageGroups.Gen1Table1.CodecQuery, 0x00]);
+            if (c.Supports(ControlTable.Table1, 0x13)) yield return new(ControlTable.Table1, [MessageGroups.Gen1Table1.CodecQuery, 0x00]);
+            if (c.Supports(ControlTable.Table1, 0x12)) yield return new(ControlTable.Table1, [MessageGroups.Gen1Table1.UpscalingIndicatorQuery, 0x00]);
         }
     }
 
-    private async Task PollBatteryAsync(DeviceSession session, FeatureContext context, CancellationToken ct)
+    private static async Task PollBatteryAsync(Func<Task> query, CancellationToken ct)
     {
         using var timer = new PeriodicTimer(BatteryPollInterval);
         try
         {
-            while (await timer.WaitForNextTickAsync(ct) && session.IsOpen)
-                foreach (var query in BatteryViewModel.Queries(context))
-                    await session.SendAsync(query.Table, query.Payload, ct);
+            while (await timer.WaitForNextTickAsync(ct)) await query();
         }
         catch (OperationCanceledException) { }
     }
@@ -195,6 +279,8 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         _sessionCts?.Cancel();
         _sessionCts = null;
         _session = null;
+        _musicCentre = null;
+        IsLoadingFeatures = false;
         foreach (var feature in _features)
         {
             feature.PropertyChanged -= OnFeaturePropertyChanged;
@@ -241,7 +327,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         if (_session is not { } session) return;
         if (Battery.Apply(m, session.Generation)) return;
         if (ApplyHeader(m, session.Generation)) return;
-        if (session.Generation == ProtocolGeneration.Gen2 && m.Table == ControlTable.Table1 && m.Id == AlertNotifyId)
+        if (m.Table == ControlTable.Table1 && m.Id == AlertNotifyId)
         {
             _ = AnswerAlertAsync(session, m);
             return;
@@ -254,10 +340,23 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         if (m.Table != ControlTable.Table1 || !m.HasBytes(3)) return false;
         if (generation == ProtocolGeneration.Gen2 && m.Id is 0x13 or 0x15)
         {
-            if (m.SubFunction == 0x02) Codec = CommonValues.CodecName(m[2]);
-            else if (m.SubFunction == 0x03 && m.HasBytes(4)) UpscalingText = m[3] == 0x01 ? CommonValues.UpscalingState(m[3]) : null;
-            else return false;
-            return true;
+            if (m.SubFunction == 0x02)
+            {
+                Codec = CommonValues.CodecName(m[2]);
+                return true;
+            }
+            if (m.SubFunction == 0x03 && m.HasBytes(4))
+            {
+                ApplyUpscaling(m[2], m[3]);
+                return false; // the upscaling card also reads it, to name the DSEE version
+            }
+            return false;
+        }
+        if (generation == ProtocolGeneration.Gen1 && m.Id is MessageGroups.Gen1Table1.UpscalingIndicatorReply
+                or MessageGroups.Gen1Table1.UpscalingIndicatorNotify && m.HasBytes(4))
+        {
+            ApplyUpscaling(m[2], m[3]);
+            return false;
         }
         if (generation == ProtocolGeneration.Gen1 && m.Id is MessageGroups.Gen1Table1.CodecReply or MessageGroups.Gen1Table1.CodecNotify)
         {
@@ -267,32 +366,63 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         return false;
     }
 
+    /// <summary>Header text while upscaling is working on the current stream, such as "DSEE Extreme active".</summary>
+    private void ApplyUpscaling(byte variant, byte state) =>
+        UpscalingText = state == 0x01 ? $"{CommonValues.UpscalingName(variant) ?? "Upscaling"} active" : null;
+
     private const byte AlertNotifyId = MessageGroups.Gen2Table1.Alerts + (byte)Operation.ParameterNotify;
     private const byte AlertAnswerId = MessageGroups.Gen2Table1.Alerts + (byte)Operation.ParameterSet;
 
     /// <summary>
-    /// The device asks the host to confirm something (spec §4.9 "alerts"), for example before a
-    /// multipoint change. The message types are not catalogued, so the question is generic.
+    /// The device asks the host to confirm something (spec §4.9 "alerts", §6.4), for example before
+    /// turning on STAMINA mode or changing multipoint. The device names the question with a
+    /// message-type code; known codes are explained in words (<see cref="AlertValues"/>).
+    /// Layouts, both generations: <c>[0x99, kind, message type, action type]</c>, answered with
+    /// <c>[0x98, kind, message type, answer]</c>. Generation 2 kind 0x02 asks for a side instead.
+    /// If the answer is no, the setting that prompted the question is read again, so its control
+    /// goes back to what the device kept.
     /// </summary>
     private async Task AnswerAlertAsync(DeviceSession session, ProtocolMessage m)
     {
         if (!m.HasBytes(3)) return;
+        bool gen2 = session.Generation == ProtocolGeneration.Gen2;
         byte kind = m[1], type = m[2];
+        byte actionType = m.ByteAt(3) ?? 0x01;
         Log.Info($"[{Name}] device asks for confirmation: {Convert.ToHexString(m.Payload)}");
+        var askedBy = _features.Where(f => f.WroteRecently).ToList();
+
         byte answer;
-        if (kind == 0x02)
+        if (gen2 && kind == 0x02)
         {
             int? side = await _services.Dialogs.ChooseAsync(Name, $"{Name} needs you to choose a side to continue.", "Left", "Right");
-            if (side is null) return;
-            answer = side == 0 ? (byte)0x01 : (byte)0x02;
+            answer = side switch { 0 => 0x01, 1 => 0x02, _ => AlertValues.Negative };
         }
         else
         {
-            bool ok = await _services.Dialogs.ConfirmAsync(Name,
-                $"{Name} is asking you to confirm a change (request 0x{type:X2}). Continue?", "Continue", "Not now");
-            answer = ok ? (byte)0x01 : (byte)0x00;
+            var text = AlertValues.Describe(gen2, type);
+            if (actionType == AlertValues.ConfirmationOnly)
+            {
+                await _services.Dialogs.InformAsync(text?.Title ?? Name,
+                    text?.Message ?? $"{Name} sent a notice OpenSSC doesn't have words for yet (code 0x{type:X2}).");
+                answer = AlertValues.Positive;
+            }
+            else
+            {
+                bool ok = text is null
+                    ? await _services.Dialogs.ConfirmAsync(Name,
+                        $"{Name} is asking you to confirm a change. OpenSSC doesn't have words for this question yet (code 0x{type:X2}).",
+                        "Continue", "Not now")
+                    : await _services.Dialogs.ConfirmAsync(text.Title, text.Message, text.ConfirmText, text.CancelText);
+                answer = ok ? AlertValues.Positive : AlertValues.Negative;
+            }
         }
+        if (!session.IsOpen) return;
         await session.SendAsync(ControlTable.Table1, [AlertAnswerId, kind, type, answer]);
+
+        if (answer == AlertValues.Negative)
+            foreach (var feature in askedBy)
+                foreach (var query in feature.InitialQueries())
+                    await session.SendAsync(query.Table, query.Payload);
     }
 
     private void RaiseNotice(DeviceNotice notice) => Notice?.Invoke(this, notice);

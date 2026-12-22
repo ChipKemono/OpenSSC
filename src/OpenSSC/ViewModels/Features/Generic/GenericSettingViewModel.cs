@@ -15,18 +15,24 @@ public abstract class GenericSettingViewModel : FeatureViewModel
     private ProtocolMessage? _last;
 
     protected GenericSettingViewModel(FeatureContext context, SettingDefinition definition)
-        : base(context, definition.Section, definition.Title, definition.Glyph)
+        : base(context, definition.Section, TitleOf(context, definition), definition.Glyph)
     {
         Definition = definition;
-        Description = definition.Description;
+        Description = context.IsSpeaker && definition.SpeakerDescription is { } speaker ? speaker : definition.Description;
         IsExperimental = definition.Experimental;
     }
+
+    private static string TitleOf(FeatureContext context, SettingDefinition definition) =>
+        definition.TitleFor?.Invoke(context)
+        ?? (context.IsSpeaker && definition.SpeakerTitle is { } speaker ? speaker : definition.Title);
 
     public SettingDefinition Definition { get; }
     protected SettingAddress Address => Definition.Address;
 
     public override IEnumerable<OutgoingMessage> InitialQueries()
     {
+        if (Definition.OptionsFromCapability)
+            yield return new(Address.Table, Address.Build(Operation.CapabilityQuery));
         if (Definition.QueryStatus && Context.IsGen2)
             yield return new(Address.Table, Address.Build(Operation.StatusQuery));
         yield return new(Address.Table, Address.Build(Operation.ParameterQuery, Definition.QuerySuffix));
@@ -34,6 +40,16 @@ public abstract class GenericSettingViewModel : FeatureViewModel
 
     protected override void OnMessage(ProtocolMessage message)
     {
+        if (Definition.TitleFromMessage?.Invoke(message) is { } title && title != Title)
+        {
+            Title = title;
+            OnPropertyChanged(nameof(Title));
+        }
+        if (Address.IsCapability(message))
+        {
+            ApplyCapability(message);
+            return;
+        }
         if (Address.IsStatus(message) && message.HasBytes(3))
         {
             string? reason = message.ByteAt(3) is { } why ? Definition.UnavailableReason?.Invoke(why) : null;
@@ -55,6 +71,9 @@ public abstract class GenericSettingViewModel : FeatureViewModel
         int index = Definition.ValueOffset >= 0 ? Definition.ValueOffset : message.Length + Definition.ValueOffset;
         return index >= 2 && index < message.Length ? index : null;
     }
+
+    /// <summary>The setting's capability reply (only queried when the definition asks for it).</summary>
+    protected virtual void ApplyCapability(ProtocolMessage message) { }
 
     /// <summary>Shows a value the device reported.</summary>
     protected abstract void ApplyValue(byte value);
@@ -91,7 +110,35 @@ public sealed partial class ChoiceSettingViewModel : GenericSettingViewModel
 {
     public ChoiceSettingViewModel(FeatureContext context, SettingDefinition definition) : base(context, definition)
     {
-        Options = new ObservableCollection<ValueOption>(definition.Options ?? []);
+        var options = (definition.Options ?? []).AsEnumerable();
+        if (definition.ModelOptions?.Invoke(context.Model) is { Count: > 0 } supported)
+            options = options.Where(o => supported.Contains(o.Code));
+        Options = new ObservableCollection<ValueOption>(options);
+    }
+
+    /// <summary>
+    /// A capability reply that lists the supported codes: <c>[id, sub, count, codes…]</c>. Only
+    /// those are offered, plus the current value, so the list matches what the device has.
+    /// </summary>
+    protected override void ApplyCapability(ProtocolMessage m)
+    {
+        if (!Definition.OptionsFromCapability || m.ByteAt(2) is not { } count || count == 0 || !m.HasBytes(3 + count)) return;
+        var supported = m.Payload.Skip(3).Take(count).ToHashSet();
+        // A model whose inputs are confirmed on hardware keeps to that list.
+        if (Definition.ModelOptions?.Invoke(Context.Model) is { Count: > 0 } confirmed) supported.IntersectWith(confirmed);
+        var all = Definition.Options ?? [];
+        // A list of codes this setting has never heard of is probably a different layout: ignore it.
+        if (!supported.Any(code => all.Any(o => o.Code == code))) return;
+
+        var keep = Selected;
+        ApplySilently(() =>
+        {
+            Options.Clear();
+            foreach (var option in all.Where(o => supported.Contains(o.Code))) Options.Add(option);
+            foreach (byte code in supported.Where(c => all.All(o => o.Code != c))) Options.Add(new ValueOption(code, all.LabelFor(code)));
+            if (keep is not null && Options.Find(keep.Code) is null) Options.Add(keep);
+            Selected = keep is null ? null : Options.Find(keep.Code);
+        });
     }
 
     public ObservableCollection<ValueOption> Options { get; }

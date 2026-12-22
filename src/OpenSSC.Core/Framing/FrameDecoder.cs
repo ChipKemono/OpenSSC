@@ -51,8 +51,11 @@ public sealed class FrameDecoder
     {
         if (body.Length < 7) return null;
         long length = ((long)body[2] << 24) | ((long)body[3] << 16) | ((long)body[4] << 8) | body[5];
-        if (body.Length != 6 + length + 1) return null;
+        // Some Tandem devices (seen on an HT-MT300) declare one byte more than they send. The
+        // checksum still has to hold.
+        bool overstated = body[0] == FrameType.Generic && body.Length == 6 + length;
+        if (body.Length != 6 + length + 1 && !overstated) return null;
         if (FrameEncoder.Checksum(body[..^1]) != body[^1]) return null;
-        return new Frame(body[0], body[1], body.Slice(6, (int)length).ToArray());
+        return new Frame(body[0], body[1], body[6..^1].ToArray());
     }
 }

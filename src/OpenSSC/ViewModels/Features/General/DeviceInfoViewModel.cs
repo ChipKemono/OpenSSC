@@ -6,15 +6,31 @@ using OpenSSC.Core.Values;
 namespace OpenSSC.ViewModels.Features.General;
 
 /// <summary>What OpenSSC learned while connecting, for the device information card.</summary>
-public sealed record DeviceDetails(ProtocolInfo? Protocol, string? Transport, string? Address);
+/// <param name="Protocol">The Sound Connect protocol reply; null for Music Centre devices.</param>
+public sealed record DeviceDetails(ProtocolInfo? Protocol, string? Transport, string? Address)
+{
+    /// <summary>The protocol in words, for devices that don't speak Sound Connect.</summary>
+    public string? ProtocolName { get; init; }
+
+    /// <summary>How many settings a Music Centre device described.</summary>
+    public int SettingCount { get; init; }
+}
 
 /// <summary>One row of the device information card.</summary>
 public sealed record InfoRow(string Label, string Value);
 
-/// <summary>One capability the device declared, and whether OpenSSC has a control for it.</summary>
-public sealed record CapabilityRow(string Code, string Name, bool IsSupported)
+/// <summary>One capability the device declared, and how OpenSSC covers it.</summary>
+public sealed record CapabilityRow(string Code, string Name, CapabilitySupport Support)
 {
-    public string SupportText => IsSupported ? "Available in OpenSSC" : "Not supported yet";
+    public bool IsSupported => Support == CapabilitySupport.Supported;
+
+    public string SupportText => Support switch
+    {
+        CapabilitySupport.Supported => "Available in OpenSSC",
+        CapabilitySupport.Automatic => "Handled automatically",
+        CapabilitySupport.SonyAppOnly => "Use Sony's app",
+        _ => "Not supported yet",
+    };
 }
 
 /// <summary>
@@ -38,8 +54,8 @@ public sealed class DeviceInfoViewModel : FeatureViewModel
         if (identity.Series is { } series) Row("Product line", CommonValues.SeriesName(series));
         Row("Bluetooth address", details.Address);
         Row("Connection", details.Transport);
-        Row("Protocol", $"Generation {(int)context.Generation}" +
-                        (details.Protocol?.Revision is { } revision && context.IsGen2 ? $", revision {revision:X}" : ""));
+        Row("Protocol", details.ProtocolName ?? $"Generation {(int)context.Generation}" +
+            (details.Protocol?.Revision is { } revision && context.IsGen2 ? $", revision {revision:X}" : ""));
         Rows = rows;
 
         var capabilities = context.Capabilities;
@@ -47,11 +63,17 @@ public sealed class DeviceInfoViewModel : FeatureViewModel
             .Select(c => new CapabilityRow(
                 $"{(c.Table == ControlTable.Table1 ? "T1" : "T2")} 0x{c.Id:X2}",
                 CapabilityNames.Describe(context.Generation, c.Table, c.Id),
-                FeatureCatalog.IsHandled(context.Generation, c.Table, c.Id)))
+                FeatureCatalog.Support(context.Generation, c.Table, c.Id)))
+            // Gaps first, so what's missing is easy to see; then the rest in protocol order.
+            .OrderBy(c => c.Support == CapabilitySupport.NotSupported ? 0 : 1)
             .ToArray();
+        // Count features people can use; plumbing and firmware updates aren't features to control.
         int supported = Capabilities.Count(c => c.IsSupported);
-        Description = capabilities.IsKnown
-            ? $"{identity.ModelName ?? context.DeviceName} · firmware {identity.FirmwareVersion ?? "unknown"} · {supported} of {Capabilities.Count} features available"
+        int controllable = supported + Capabilities.Count(c => c.Support == CapabilitySupport.NotSupported);
+        Description = details.ProtocolName is not null
+            ? $"{identity.ModelName ?? context.DeviceName} · firmware {identity.FirmwareVersion ?? "unknown"} · {details.SettingCount} settings"
+            : capabilities.IsKnown
+            ? $"{identity.ModelName ?? context.DeviceName} · firmware {identity.FirmwareVersion ?? "unknown"} · {supported} of {controllable} features available"
             : $"{identity.ModelName ?? context.DeviceName} didn't list its features, so OpenSSC asked for each one";
         IsAvailable = true;
     }

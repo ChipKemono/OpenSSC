@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.MusicCentre"
+             xmlns:fv="using:OpenSSC.Views.Features"
+             x:Class="OpenSSC.Views.Features.DeviceControlGroupView"
+             x:DataType="vm:DeviceControlGroupViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True"
+                        ItemsSource="{Binding ListedRows}">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+        <fv:DeviceControlEditorView DataContext="{Binding SingleRow}" IsVisible="{Binding $parent[c:FASettingsExpander].((vm:DeviceControlGroupViewModel)DataContext).HasSingleRow}" />
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+    <c:FASettingsExpander.ItemTemplate>
+      <DataTemplate DataType="vm:DeviceControlViewModel">
+        <StackPanel IsVisible="{Binding IsAvailable}" Spacing="8" Margin="0,4">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <fv:DeviceControlEditorView Grid.Column="1" />
+          </Grid>
+          <StackPanel IsVisible="{Binding IsEqualiser}" Spacing="8">
+            <fv:EqBandsView Bands="{Binding BandSliders}" IsEnabled="{Binding IsEnabled}" />
+            <Button Content="Reset to flat" Command="{Binding ResetToFlatCommand}" IsEnabled="{Binding IsEnabled}" />
+          </StackPanel>
+        </StackPanel>
+      </DataTemplate>
+    </c:FASettingsExpander.ItemTemplate>
+  </c:FASettingsExpander>
+</UserControl>

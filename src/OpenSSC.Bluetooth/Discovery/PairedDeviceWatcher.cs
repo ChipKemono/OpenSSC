@@ -22,6 +22,7 @@ public sealed class PairedDeviceWatcher : IDisposable
     private readonly Dictionary<string, PairedSonyDevice> _byClassicId = new();
     private readonly Dictionary<string, PairedSonyDevice> _byLeId = new();
     private readonly HashSet<string> _notSony = new();
+    private readonly MusicCentreListener _musicCentre = new();
     private DeviceWatcher? _classicWatcher;
     private DeviceWatcher? _leWatcher;
 
@@ -65,9 +66,9 @@ public sealed class PairedDeviceWatcher : IDisposable
             return;
         }
 
-        var generation = await RfcommTransport.DetectCachedServiceAsync(device);
+        var service = await RfcommTransport.DetectCachedServiceAsync(device);
         string name = device.Name ?? "";
-        if (generation is null && ModelCatalog.Match(name) is null && ModelCatalog.GuessFamily(name) is null)
+        if (service is null && ModelCatalog.Match(name) is null && ModelCatalog.GuessFamily(name) is null)
         {
             // Not recognisably Sony yet. SDP records may be cached after the first connection,
             // so look again on the next update.
@@ -87,7 +88,7 @@ public sealed class PairedDeviceWatcher : IDisposable
             leTwin.Dispose();
         }
 
-        var sony = new PairedSonyDevice(id, name, device.BluetoothAddress, generation);
+        var sony = new PairedSonyDevice(id, name, device.BluetoothAddress, service, _musicCentre);
         sony.AttachClassic(device);
         _byClassicId[id] = sony;
         if (twinLeId is { } leId && await BluetoothLEDevice.FromIdAsync(leId) is { } le)
@@ -97,7 +98,7 @@ public sealed class PairedDeviceWatcher : IDisposable
         }
 
         Log.Info($"Paired Sony device \"{name}\" ({sony.Model?.Model ?? "model not in catalogue"}, " +
-                 $"{(generation is { } g ? $"generation {(int)g} RFCOMM service" : "no cached control service")})");
+                 $"{service?.ToString() ?? "no cached control service"})");
         DeviceAdded?.Invoke(sony);
     }
 
@@ -177,5 +178,6 @@ public sealed class PairedDeviceWatcher : IDisposable
         foreach (var device in _byClassicId.Values.Concat(_byLeId.Values).Distinct()) device.Dispose();
         _byClassicId.Clear();
         _byLeId.Clear();
+        _musicCentre.Dispose();
     }
 }

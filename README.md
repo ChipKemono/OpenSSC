@@ -10,6 +10,7 @@ Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look, Mica wi
 
 - **Your devices, not a catalogue.** The left-hand list shows only the Sony devices paired with this PC's Bluetooth adapter. Pair one in Windows Settings and it appears; unpair it and it goes.
 - **Every control the device reports.** When a device connects it lists the features it has. OpenSSC builds the page from that list, so each model gets the controls it actually supports, grouped in tabs: Sound, Noise control, Controls, Lights & party, Connections, Battery & power, and System.
+- **Older devices too.** Soundbars, speakers and audio systems that used Sony's Music Center (SongPal) app describe their own settings, and OpenSSC shows them. See [Music Center devices](#music-center-devices).
 - **Google Fast Pair.** Put any supported Sony device in pairing mode near the PC and OpenSSC offers to connect it, as an Android phone would.
 - **Flyouts.** Windows-style pop-ups above the taskbar when a device connects or disconnects, when the battery runs low or starts charging, and when you change a mode with the device's own buttons. They never take focus.
 - **Runs quietly.** Closing the window keeps OpenSSC in the notification area. **Settings › Start with Windows** starts it hidden at sign-in.
@@ -18,12 +19,12 @@ Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look, Mica wi
 
 | Tab | Controls (shown when the device supports them) |
 | --- | --- |
-| Sound | Equaliser presets and bands (5, 6 or 10 bands, or whatever the device describes), sound mode / ULT mode, custom equaliser, bass level, high-power bass, upscaling, spatial sound, sound-field optimisation, sound-leakage reduction, TV audio clarity and sync, virtual venue and sound position (older models) |
-| Noise control | Noise cancelling / ambient sound / off, ambient level, focus on voices, noise-cancelling strength, adapt to surroundings, noise-cancelling optimiser, conversation detection (sensitivity, voice focus, return time), automatic noise control |
+| Sound | Equaliser presets and bands (5, 6 or 10 bands, or whatever the device describes), sound mode / ULT mode, custom equaliser, bass level, high-power bass, DSEE upscaling (named for the model: DSEE, DSEE HX, DSEE Extreme), spatial sound, sound-field optimisation, sound-leakage reduction, TV audio clarity and sync, virtual venue and sound position (older models) |
+| Noise control | Noise cancelling / ambient sound / off, ambient level, focus on voices, noise-cancelling strength, adapt to surroundings, noise-cancelling optimiser, Speak-to-Chat (sensitivity, voice focus, return time), automatic noise control |
 | Controls | Button and touch assignments, volume and media keys, call settings, pause when taken off, automatic playback, voice assistant, wake word, head gestures, automatic volume, vibration, microphone control, ear-tip type |
-| Lights & party | Light modes, default light colour, DJ effects |
-| Connections | The device's own list of paired phones and PCs (connect, disconnect, unpair, play here), keep sound on the playing device, music hand-over, switch to the playing device, input source, connection quality (sound vs stability), Classic or LE Audio, LE Audio mode, Bluetooth LE connection, Google Fast Pair |
-| Battery & power | Battery per device, earbud and case; automatic power off; battery care; power saving; extended battery life; auto standby; connect from standby; touch-panel light; USB-port moisture; turn off; reset |
+| Lights & party | Light modes, default light colour, DJ effects with a touch pad |
+| Connections | The device's own list of paired phones and PCs (connect, disconnect, unpair, play here), keep sound on the playing device, music hand-over, switch to the playing device, input source (only the inputs the speaker has), multipoint, connection quality (sound vs stability), Classic or LE Audio, LE Audio mode, Bluetooth LE connection, Google Fast Pair |
+| Battery & power | Battery per device, earbud and case; automatic power off; battery care; power saving; STAMINA mode / extended battery life; auto standby; connect from standby; touch-panel light; USB-port moisture; turn off; reset |
 | System | Voice prompts and language, spoken battery level, power and effect sounds, settings the device describes itself, and an **About this device** panel listing every feature the device reported |
 
 Cards marked **Experimental** follow the published protocol description but haven't been confirmed on hardware yet. Every card appears only after the device has answered with its current value, so you never see a control the device doesn't report.
@@ -37,6 +38,16 @@ Every model on Sony's Sound Connect compatibility list (September 2026):
 - **Neckbands:** WI-1000XM2, WI-1000X, WI-C600N, WI-C100, WI-H700, WI-SP600N
 - **Speakers:** SRS-LS1, SRS-NS7, HT-AN7; SRS-ULT10, ULT30, ULT50, ULT70 (ULT FIELD 7), ULT500, ULT700, ULT900, ULT900AC, ULT1000, ULT3000
 
+#### Music Center devices
+
+OpenSSC also speaks the two protocols of Sony's older Music Center (SongPal) app, for devices such as the HT-MT300 and other HT- soundbars, SRS-X and SRS-XB speakers, GTK, MHC and CMT audio systems, and car stereos. There is no list of supported models: any paired device that offers one of these services over Bluetooth appears. Its page has what the device itself describes: volume, mute, subwoofer and rear level, input source, sound field, equaliser, system settings, battery, and turn off or restart.
+
+**This part has not been tested on hardware yet**, so all of its cards are marked Experimental. Playback buttons, music browsing, network set-up and firmware updates are not included. The protocols are described in [docs/MUSIC-CENTRE-PROTOCOL.md](docs/MUSIC-CENTRE-PROTOCOL.md).
+
+While one of these devices is connected, OpenSSC pauses its scan for Fast Pair devices: an HT-MT300 kept losing its connection with the scan running.
+
+Some of these devices connect to a service on the PC instead of offering one. When a paired Sony device may need it, OpenSSC offers that service, and it accepts connections only from paired Sony devices in its list.
+
 Hardware-tested so far: **ULT FIELD 7** (firmware 3000). The WH-1000XM4 layouts come from public work. Reports from other models are very welcome; see [Diagnostics](#diagnostics).
 
 ## Build and run
@@ -47,7 +58,7 @@ Requires Windows 10 2004 or later (Windows 11 recommended) and the .NET 10 SDK.
 dotnet run --project src\OpenSSC
 ```
 
-Try it without hardware. Demo mode shows four simulated devices and never touches Bluetooth or your saved settings:
+Try it without hardware. Demo mode shows seven simulated devices and never touches Bluetooth or your saved settings:
 
 ```powershell
 dotnet run --project src\OpenSSC -- --demo
@@ -67,7 +78,7 @@ dotnet publish src\OpenSSC -c Release -r win-x64 --self-contained -o publish
 
 ## How Fast Pair works here
 
-A device in pairing mode advertises Google's Fast Pair service (0xFE2C) with its model ID. OpenSSC listens for those adverts, and when one comes from close by it runs a short Bluetooth search for the unpaired Sony device and offers it in a pop-up. **Connect** pairs it through Windows, and it then appears in the device list.
+A device in pairing mode advertises Google's Fast Pair service (0xFE2C) with its model ID. OpenSSC listens for those adverts, and when one comes from close by it looks for the unpaired Sony device (at the advertised address when the device uses its public address, otherwise with a short Bluetooth search) and offers it in a pop-up. If no pop-up appears, the log (Settings › Diagnostics) has a line for every Fast Pair advert the PC heard, saying whether the device was in pairing mode and close enough. **Connect** pairs it through Windows, and it then appears in the device list.
 
 Full Fast Pair also verifies the device using keys that only Google holds, so OpenSSC uses standard Windows pairing for the last step, as Windows' own Swift Pair does. OpenSSC remembers which Fast Pair model ID belonged to which model after a successful pairing, so the next pop-up for that model can name it straight away. That mapping is stored locally and never sent anywhere.
 
@@ -81,7 +92,19 @@ Logs, including every message exchanged with your devices, go to `%LocalAppData%
 dotnet run --project tools\Probe -- "WH-1000XM5" 0C:0000 0C:0600 0E:0600 wait5
 ```
 
-Arguments are `<frame type>:<hex payload>` (0C for table 1, 0E for table 2); `waitN` listens for N seconds.
+Arguments are `<frame type>:<hex payload>` (0C for table 1, 0E for table 2, 00 or 02 for Music Center devices); `waitN` listens for N seconds.
+
+To see which services a device offers, and so which protocol it speaks:
+
+```powershell
+dotnet run --project tools\Probe -- "HT-MT300" services
+```
+
+If the list has no service that OpenSSC knows, check whether the device opens the channel itself:
+
+```powershell
+dotnet run --project tools\Probe -- "HT-MT300" listen wait10
+```
 
 ## Notes from real hardware
 
@@ -102,6 +125,7 @@ src/OpenSSC             The Avalonia app: ViewModels, Views, Services
 tests/                  Core tests, and app tests with headless UI snapshots
 tools/Probe             Raw protocol probe for developers
 docs/ARCHITECTURE.md    How the pieces fit, and how to add a control
+docs/MUSIC-CENTRE-PROTOCOL.md   The protocols of older devices
 ```
 
 ## License
@@ -110,4 +134,4 @@ Copyright (C) 2026 OpenSSC contributors.
 
 OpenSSC is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for details.
 
-Sony, WH-1000X, WF-1000X, LinkBuds, ULT and INZONE are trademarks of Sony Group Corporation. Google Fast Pair is a trademark of Google LLC. Other names are trademarks of their owners.
+Sony, WH-1000X, WF-1000X, LinkBuds, ULT, INZONE, DSEE, STAMINA and Speak-to-Chat are trademarks of Sony Group Corporation. Google Fast Pair is a trademark of Google LLC. Other names are trademarks of their owners.

@@ -50,7 +50,7 @@ public static class CapabilityNames
         [0x2B] = "Battery protection mode",
         [0x2C] = "Charge-level limiting",
         [0x2D] = "Standby connectability while off",
-        [0x2E] = "Extended battery-life mode",
+        [0x2E] = "Extended battery life (STAMINA)",
         [0x2F] = "Touch-panel backlight auto-off",
         [0x30] = "Firmware update", [0x32] = "Firmware update", [0x34] = "Firmware update",
         [0x35] = "Firmware update", [0x36] = "Firmware update", [0x37] = "Firmware update", [0x38] = "Firmware update",

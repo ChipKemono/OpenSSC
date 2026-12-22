@@ -37,7 +37,7 @@
 
       <TextBlock Classes="SectionHeader" Text="Bluetooth" />
       <c:FASettingsExpander Header="Google Fast Pair pop-ups"
-                            Description="When a supported Sony device is in pairing mode near this PC, offer to connect it">
+                            Description="When a supported Sony device is in pairing mode near this PC, offer to connect it. Pauses while an older Music Center device is connected">
         <c:FASettingsExpander.IconSource>
           <c:FAFontIconSource Glyph="&#xE702;" FontFamily="{StaticResource IconFont}" />
         </c:FASettingsExpander.IconSource>

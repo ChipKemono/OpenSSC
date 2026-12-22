@@ -11,6 +11,7 @@
              xmlns:con="using:OpenSSC.ViewModels.Features.Connections"
              xmlns:pwr="using:OpenSSC.ViewModels.Features.Power"
              xmlns:gnr="using:OpenSSC.ViewModels.Features.General"
+             xmlns:mc="using:OpenSSC.ViewModels.Features.MusicCentre"
              x:Class="OpenSSC.Views.DevicePageView"
              x:DataType="vm:DeviceViewModel">
 
@@ -29,6 +30,7 @@
     <DataTemplate DataType="ctl:PlaybackViewModel"><fv:PlaybackView /></DataTemplate>
     <DataTemplate DataType="ctl:CallSettingsViewModel"><fv:CallSettingsView /></DataTemplate>
     <DataTemplate DataType="lit:LightingViewModel"><fv:LightingView /></DataTemplate>
+    <DataTemplate DataType="lit:DjEffectViewModel"><fv:DjEffectView /></DataTemplate>
     <DataTemplate DataType="con:PairedHostsViewModel"><fv:PairedHostsView /></DataTemplate>
     <DataTemplate DataType="con:FastPairCardViewModel"><fv:FastPairCardView /></DataTemplate>
     <DataTemplate DataType="pwr:AutoPowerOffViewModel"><fv:AutoPowerOffView /></DataTemplate>
@@ -36,6 +38,7 @@
     <DataTemplate DataType="pwr:UsbPortViewModel"><fv:UsbPortView /></DataTemplate>
     <DataTemplate DataType="gnr:GeneralSettingViewModel"><fv:GeneralSettingView /></DataTemplate>
     <DataTemplate DataType="gnr:DeviceInfoViewModel"><fv:DeviceInfoView /></DataTemplate>
+    <DataTemplate DataType="mc:DeviceControlGroupViewModel"><fv:DeviceControlGroupView /></DataTemplate>
   </UserControl.DataTemplates>
 
   <Grid RowDefinitions="Auto,Auto,*">

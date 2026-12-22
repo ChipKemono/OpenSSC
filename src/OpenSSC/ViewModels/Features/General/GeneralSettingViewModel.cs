@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using OpenSSC.Core.Catalog;
 using OpenSSC.Core.Codecs;
 using OpenSSC.Core.Messages;
 using OpenSSC.Core.Values;
@@ -10,7 +11,8 @@ namespace OpenSSC.ViewModels.Features.General;
 /// A device-defined setting (spec §4.9 "general settings", sub-functions 0xD1 to 0xD4). The device
 /// supplies its own title and summary, so these cover features OpenSSC has no name for, such as a
 /// touch-panel switch. Generation 2: setting kind at offset 2, value at offset 3 (0x00 = on).
-/// Generation 1: 0x01 at offset 2, value at offset 3 (0x01 = on).
+/// Generation 1: setting kind at offset 2 (0x01 on/off, 0x02 list), value at offset 3 (0x01 = on).
+/// Some devices send identifiers instead of text; well-known ones get OpenSSC's own name and explanation.
 /// </summary>
 public sealed partial class GeneralSettingViewModel : FeatureViewModel
 {
@@ -43,21 +45,24 @@ public sealed partial class GeneralSettingViewModel : FeatureViewModel
 
     protected override void OnMessage(ProtocolMessage m)
     {
-        if (_address.IsCapability(m) && GeneralSettingCodec.DecodeCapability(m) is { } description)
+        if (_address.IsCapability(m) && GeneralSettingCodec.DecodeCapability(m, generation1: !Context.IsGen2) is { } description)
         {
-            if (description.Title is { } title)
+            var known = description.TitleKey is { } key ? KnownSetting(key) : null;
+            if ((known?.Title ?? description.Title) is { } title)
             {
                 Title = title;
                 OnPropertyChanged(nameof(Title));
             }
-            if (description.Summary is { } summary) Description = summary;
+            if ((known?.Description ?? description.Summary) is { } summary) Description = summary;
+            else if (description.SummaryIsKey) Description = "A setting this device names itself";
             IsList = description.Kind == GeneralSettingKind.List;
             IsExperimental = IsList;
             return;
         }
         if (!_address.IsParameter(m) || !m.HasBytes(4)) return;
         _last = m;
-        if (Context.IsGen2 && m[2] == (byte)GeneralSettingKind.List) IsList = true;
+        // The setting kind byte: generation 2 uses 0x01 for a list, generation 1 uses 0x02.
+        if (m[2] == (Context.IsGen2 ? (byte)GeneralSettingKind.List : (byte)0x02)) IsList = true;
 
         if (IsList)
         {
@@ -70,6 +75,30 @@ public sealed partial class GeneralSettingViewModel : FeatureViewModel
             IsOn = on;
         }
         IsAvailable = true;
+    }
+
+    /// <summary>
+    /// Names and explanations for settings that devices identify by key instead of text. The keys
+    /// are what the devices send; the wording is OpenSSC's own.
+    /// </summary>
+    private (string Title, string Description)? KnownSetting(string key)
+    {
+        string normalised = key.EndsWith("_SETTING", StringComparison.Ordinal) ? key[..^"_SETTING".Length] : key;
+        return normalised switch
+        {
+            "TOUCH_PANEL" or "TOUCH_SENSOR" or "TOUCH_SENSOR_CONTROL_PANEL" => ("Touch controls",
+                Context.Model?.Category switch
+                {
+                    DeviceCategory.OverEar =>
+                        "Turns the touch panel on the right earcup on or off. Turn it off to stop accidental taps and swipes.",
+                    DeviceCategory.Earbuds =>
+                        "Turns the touch sensors on the earbuds on or off. Turn them off to stop accidental taps.",
+                    _ => "Turns the device's touch controls on or off. Turn them off to stop accidental touches.",
+                }),
+            "MULTIPOINT" or "MULTI_POINT" or "MULTIPOINT_CONNECTION" => ("Multipoint",
+                "Stay connected to two devices at once, such as your phone and this PC. Only one of them can play at a time."),
+            _ => null,
+        };
     }
 
     partial void OnIsOnChanged(bool value) => Write(OnOff.Encode(value, _coding));

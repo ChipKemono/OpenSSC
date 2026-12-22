@@ -37,6 +37,39 @@ internal static partial class Win32
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Rect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowRect(nint hWnd, out Rect rect);
+
+    private static readonly nint HWND_TOPMOST = -1;
+    private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    /// <summary>
+    /// Puts the window at the top of the topmost band without activating it. Avalonia's Topmost is
+    /// applied once, when the window is created; other topmost windows (and full-screen apps)
+    /// shown later sit above it until it is raised again, so flyouts raise themselves on every show.
+    /// </summary>
+    public static void BringToTopmost(nint hwnd) =>
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+    /// <summary>The centre of the window the user is working in, in physical pixels; null when there is none.</summary>
+    public static (int X, int Y)? ForegroundWindowCentre(nint except)
+    {
+        nint hwnd = GetForegroundWindow();
+        if (hwnd == 0 || hwnd == except || !GetWindowRect(hwnd, out var r) || r.Right <= r.Left) return null;
+        return ((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
+    }
+
     public static void AddExStyle(nint hwnd, long add, long remove = 0)
     {
         long style = GetWindowLongPtr(hwnd, GWL_EXSTYLE);

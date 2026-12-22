@@ -23,6 +23,7 @@ OpenSSC (app)            Avalonia views, view-models, app services
 | `Values/` | Codes and their labels: codecs, presets, key functions, languages and so on (spec §5.2 to §5.11) |
 | `Codecs/` | Encoders and decoders for structured messages: battery, noise control, equaliser, host list, general settings |
 | `Sessions/DeviceSession.cs` | One protocol session: the handshake from "bearer open" to "operational" (spec §6.1) |
+| `MusicCentre/` | The two protocols of older devices, Tandem and MC1, behind one `MusicCentreSession` (see below) |
 | `Devices/DeviceConnection.cs` | Keeps a session open while the Bluetooth link is up, with retries and back-off |
 | `Catalog/ModelCatalog.cs` | Supported models (spec §2.2) and name matching |
 | `Simulation/` | A scripted device that speaks the protocol, used by tests and demo mode |
@@ -31,7 +32,7 @@ OpenSSC (app)            Avalonia views, view-models, app services
 
 | Folder | What's in it |
 | --- | --- |
-| `Transports/` | `RfcommTransport` (Bluetooth Classic) and `GattTransport` (Bluetooth LE, spec §6.2) |
+| `Transports/` | `RfcommTransport` (Bluetooth Classic), `GattTransport` (Bluetooth LE, spec §6.2) and `MusicCentreListener` (channels opened by the device) |
 | `Discovery/` | `PairedDeviceWatcher` (paired Sony devices only, Classic and LE merged), `PairedSonyDevice`, `BluetoothAdapterMonitor` |
 | `FastPair/` | Fast Pair advert scanning, finding the advertised device, and Windows pairing |
 
@@ -53,6 +54,17 @@ OpenSSC (app)            Avalonia views, view-models, app services
 4. `DeviceViewModel` asks `FeatureCatalog` which cards this device gets, based on its capabilities, and sends each card's initial queries.
 5. Every message from the device is routed to the header (battery, codec) and then to every card. A card shows itself (`IsAvailable`) once it has a value.
 6. When you change a control, the card sends a set message. The device answers with a notification, and the card updates from that, so the screen always shows what the device reports.
+
+## Music Centre devices
+
+Older devices don't have capability lists. They describe their settings: names, types, choices and ranges ([MUSIC-CENTRE-PROTOCOL.md](MUSIC-CENTRE-PROTOCOL.md)). So there is no table of features for them, and nothing to add when a new model turns up.
+
+1. The Bluetooth service that was found sets `OpenedTransport.Protocol`, and `DeviceConnection` creates a `TandemSession` or an `Mc1Session` instead of a `DeviceSession`. All three are `IDeviceSession`.
+2. The session turns the description into `DeviceControl` records (kind, title, group, choices, range) and reports a `ControlState` for each one. Nothing above this level knows which protocol is in use.
+3. `DeviceViewModel` makes one `DeviceControlGroupViewModel` card per group, with a row for each control. `DeviceControlEditorView` has the editor for each kind.
+4. `WriteAsync` changes a setting and reads it back, so the card ends up showing what the device kept.
+
+To support a new kind of setting, add a `ControlKind`, map to it in `TandemSettingTree.Describe` or `Mc1Session.Describe`, and give it an editor.
 
 ## Threading
 
@@ -78,7 +90,9 @@ new()
 },
 ```
 
-Set `Options` for a list, `ValueOffset` if the value isn't at offset 2, `Coding` for generation-1 on/off, and `Experimental = false` once the layout is confirmed on hardware.
+Set `Options` for a list, `ValueOffset` if the value isn't at offset 2, `Coding` for generation-1 on/off, and `Experimental = false` once the layout is confirmed on hardware. `SpeakerTitle` renames a feature on speakers (STAMINA mode), `TitleFor` and `TitleFromMessage` name it from the model or the device (DSEE versions), and `OptionsFromCapability` / `ModelOptions` limit a list to what the device has (speaker inputs).
+
+**Questions the device asks.** Some settings make the device ask for confirmation first (alert notification 0x99). `DeviceViewModel` answers them; `AlertValues` in OpenSSC.Core turns known message codes into a title and explanation. If the user says no, the card that made the change reads its setting again.
 
 **A richer control** gets its own view-model and view:
 
@@ -91,7 +105,7 @@ Set `Options` for a list, `ValueOffset` if the value isn't at offset 2, `Coding`
 
 ## Testing without hardware
 
-`SimulatedDevice` answers queries from a reply table and turns any set into a stored value plus a notification, like a real device. `SimulatedProfiles` has four demo devices: generation-2 over-ear headphones, earbuds and a ULT speaker, and generation-1 headphones.
+`SimulatedDevice` answers queries from a reply table and turns any set into a stored value plus a notification, like a real device. `SimulatedProfiles` has the demo devices: generation-2 over-ear headphones, earbuds and a ULT speaker, generation-1 headphones, and three Music Centre devices from `SimulatedMusicCentre` (two Tandem versions and MC1). Those write their messages byte by byte instead of using the session's code, so the tests compare two readings of the protocol.
 
 - `tests/OpenSSC.Core.Tests` covers framing, codecs, capability parsing, the session handshake, retransmission and reconnection.
 - `tests/OpenSSC.App.Tests` drives the real view-models against the simulator, and renders every page of the demo devices headlessly. That test fails on any XAML binding error and writes PNG snapshots to `tests/OpenSSC.App.Tests/snapshots/`.

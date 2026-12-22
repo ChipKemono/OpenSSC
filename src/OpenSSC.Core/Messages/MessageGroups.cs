@@ -61,6 +61,8 @@ public static class MessageGroups
         public const byte BatteryReply = 0x11;
         public const byte BatteryNotify = 0x13;
         public const byte UpscalingIndicatorQuery = 0x14;
+        public const byte UpscalingIndicatorReply = 0x15;
+        public const byte UpscalingIndicatorNotify = 0x17;
         public const byte CodecQuery = 0x18;
         public const byte CodecReply = 0x19;
         public const byte CodecNotify = 0x1B;

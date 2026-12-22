@@ -65,7 +65,7 @@ public static class Glyphs
     {
         DeviceCategory.Earbuds => Earbuds,
         DeviceCategory.Speaker or DeviceCategory.PartySpeaker => Speaker,
-        DeviceCategory.WearableSpeaker => Speaker,
+        DeviceCategory.WearableSpeaker or DeviceCategory.Soundbar or DeviceCategory.AudioSystem => Speaker,
         _ => Headphones,
     };
 

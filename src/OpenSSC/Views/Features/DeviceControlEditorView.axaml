@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.MusicCentre"
+             xmlns:core="using:OpenSSC.Core.MusicCentre"
+             x:Class="OpenSSC.Views.Features.DeviceControlEditorView"
+             x:DataType="vm:DeviceControlViewModel">
+  <!-- The editor for one Music Centre setting. Exactly one of these is visible, by the setting's kind. -->
+  <Panel IsEnabled="{Binding IsEnabled}" VerticalAlignment="Center">
+    <ToggleSwitch IsVisible="{Binding IsToggle}" IsChecked="{Binding IsOn}" HorizontalAlignment="Right" />
+
+    <ComboBox IsVisible="{Binding HasChoices}" MinWidth="220" HorizontalAlignment="Right"
+              ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate DataType="core:ControlOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+
+    <StackPanel IsVisible="{Binding IsNumber}" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+      <Slider Width="220" Minimum="{Binding Control.Minimum}" Maximum="{Binding Control.Maximum}" Value="{Binding Number}"
+              TickFrequency="{Binding Control.Step}" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding NumberText}" MinWidth="36" TextAlignment="Right" VerticalAlignment="Center" />
+    </StackPanel>
+
+    <StackPanel IsVisible="{Binding IsStepper}" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <TextBlock Text="{Binding NumberText}" VerticalAlignment="Center" />
+      <Button Content="−" Command="{Binding DecreaseCommand}" ToolTip.Tip="Lower" />
+      <Button Content="+" Command="{Binding IncreaseCommand}" ToolTip.Tip="Raise" />
+    </StackPanel>
+
+    <Button IsVisible="{Binding IsAction}" Content="{Binding Title}" Command="{Binding RunCommand}" HorizontalAlignment="Right" />
+
+    <StackPanel IsVisible="{Binding IsText}" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <TextBox Width="220" Text="{Binding Text}" />
+      <Button Content="Save" Command="{Binding ApplyTextCommand}" />
+    </StackPanel>
+
+    <SelectableTextBlock IsVisible="{Binding IsLabel}" Text="{Binding Text}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+  </Panel>
+</UserControl>

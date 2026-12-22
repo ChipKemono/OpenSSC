@@ -25,6 +25,19 @@ public static class CommonValues
         _ => "Other",
     };
 
+    /// <summary>
+    /// The upscaling engine a device reports in its upscaling indicator (spec §5.2 "upscaling
+    /// variant"; the four codes are Sony's DSEE generations, 0x02 being the machine-learning one).
+    /// </summary>
+    public static string? UpscalingName(byte variant) => variant switch
+    {
+        0x00 => "DSEE HX",
+        0x01 => "DSEE",
+        0x02 => "DSEE Extreme",
+        0x03 => "DSEE Ultimate",
+        _ => null,
+    };
+
     /// <summary>Upscaling indicator effect state (generation 2 common group, sub-function 0x03).</summary>
     public static string UpscalingState(byte state) => state switch
     {

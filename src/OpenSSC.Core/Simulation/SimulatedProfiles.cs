@@ -26,6 +26,9 @@ public static class SimulatedProfiles
         new SimulatedEndpoint("WF-1000XM5", EarbudsGen2("WF-1000XM5"), connected: true, "AC:80:0A:65:43:21"),
         new SimulatedEndpoint("ULT FIELD 7", SpeakerGen2("ULT FIELD 7"), connected: true, "F8:4E:17:AA:BB:CC"),
         new SimulatedEndpoint("WH-1000XM4", OverEarGen1("WH-1000XM4"), connected: false, "38:18:4C:11:22:33"),
+        new SimulatedEndpoint("HT-MT300", SimulatedMusicCentre.TandemSoundbar("HT-MT300"), connected: true, "04:5D:4B:44:55:66"),
+        new SimulatedEndpoint("GTK-XB90", SimulatedMusicCentre.TandemAudioSystem("GTK-XB90"), connected: true, "04:5D:4B:22:33:44"),
+        new SimulatedEndpoint("SRS-MC1", SimulatedMusicCentre.Mc1Speaker("SRS-MC1"), connected: true, "04:5D:4B:77:88:99"), // not a real model
     ];
 
     /// <summary>Generation-2 over-ear headphones in the style of a WH-1000XM5.</summary>
@@ -98,8 +101,8 @@ public static class SimulatedProfiles
     public static SimulatedDevice SpeakerGen2(string model)
     {
         var d = Base(ProtocolGeneration.Gen2, model, "3000", series: 0x11);
-        d.Capabilities(T1, 0x12, 0x20, 0x23, 0x2C, 0x54, 0x55, 0x83, 0xE1)
-         .Capabilities(T2, 0x31, 0x32, 0xFC);
+        d.Capabilities(T1, 0x10, 0x12, 0x20, 0x23, 0x27, 0x2C, 0x2E, 0x38, 0x54, 0x55, 0x83, 0xE1)
+         .Capabilities(T2, 0x31, 0x32, 0x70, 0xFA, 0xFC);
 
         d.Status(A1(0x20, 0x00), 62, 0x01)                          // 62 %, charging
          .Status(A1(0x10, 0x02), 0x02)
@@ -117,7 +120,37 @@ public static class SimulatedProfiles
          .Capability(A2(0xF0, 0x0E), 16, 0x01, 0x02, 0x03, 0x04, 0x05, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11)
          .Status(A2(0xF0, 0x0E), 0x00)
          .Parameter(A2(0xF0, 0x0E), 0x02)                           // lights: Rave
-         .Parameter(A2(0x30, 0x01), 0x01);
+         .Parameter(A2(0x30, 0x01), 0x01)
+         .Status(A1(0x20, 0x0E), 0x00)
+         .Parameter(A1(0x20, 0x0E), 0x01)                           // STAMINA off
+         .Capability(A2(0xF0, 0x0C), 3, 0x02, 0x00, 0x01)           // inputs: Bluetooth, analogue, USB
+         .Parameter(A2(0xF0, 0x0C), 0x02)                           // input: Bluetooth
+         .Capability(A2(0x70, 0x00), 5, 0x01, 0x02, 0x03, 0x04, 0x0B, 7, 21)
+         .Status(A2(0x70, 0x00), 0x00, 0x00)
+         .Parameter(A2(0x70, 0x00), 0x00, 7, 10, 10, 10, 10, 10, 10, 10); // DJ effects off
+
+        // STAMINA asks the host to confirm first (alert 0x84 to turn on, 0x82 to turn off).
+        byte? pendingStamina = null;
+        d.On((device, m) =>
+        {
+            if (m.Table == T1 && m.Id == 0x28 && m.SubFunction == 0x0E && m.HasBytes(3))
+            {
+                pendingStamina = m[2];
+                device.Notify(T1, 0x99, 0x00, m[2] == 0x00 ? (byte)0x84 : (byte)0x82, 0x01);
+                return true;
+            }
+            if (m.Table == T1 && m.Id == 0x98 && m.SubFunction == 0x00 && m.HasBytes(4) && m[2] is 0x82 or 0x84)
+            {
+                if (m[3] == 0x01 && pendingStamina is { } value)
+                {
+                    device.Parameter(A1(0x20, 0x0E), value);
+                    device.Notify(T1, 0x29, 0x0E, value);
+                }
+                pendingStamina = null;
+                return true;
+            }
+            return false;
+        });
 
         // Custom EQ is only available while the Custom sound effect is selected.
         d.On((device, m) =>
@@ -139,7 +172,8 @@ public static class SimulatedProfiles
     public static SimulatedDevice OverEarGen1(string model)
     {
         var d = Base(ProtocolGeneration.Gen1, model, "2.9.0", series: null);
-        d.Capabilities(T1, 0x11, 0x13, 0x21, 0x38, 0x39, 0x51, 0x62, 0xD1, 0xE1, 0xE2, 0xF3, 0xF4, 0xF5, 0xF6);
+        byte? pendingMultipoint = null;
+        d.Capabilities(T1, 0x11, 0x12, 0x13, 0x14, 0x21, 0x22, 0x30, 0x38, 0x39, 0x51, 0x62, 0x81, 0xC1, 0xD1, 0xD2, 0xE1, 0xE2, 0xF3, 0xF4, 0xF5, 0xF6);
 
         d.Reply(T1, 0x10, 0x00, 0x11, 0x00, 70, 0x00)
          .Reply(T1, 0x18, 0x00, 0x19, 0x00, 0x02)
@@ -152,8 +186,13 @@ public static class SimulatedProfiles
          .Parameter(A1(0xF0, 0x05), 0x00, 0x00)
          .Extended(A1(0xF0, 0x05), 0x00, 0x00, 0x01, 0x01)
          .Parameter(A1(0xF0, 0x06), 0x01, 0x00)
-         .Reply(T2, 0x46, 0x01, 0x47, 0x01, 0x01, 0x01);
-        GeneralSetting(d, 0xD1, "Capture voice during a phone call", null, on: false, generation1: true);
+         .Reply(T2, 0x46, 0x01, 0x47, 0x01, 0x01, 0x01)
+         .Reply(T1, 0x14, 0x00, 0x15, 0x00, 0x02, 0x01)            // upscaling indicator: DSEE Extreme, active
+         .Status(A1(0x80, 0x01), 0x00, 0x00)                        // NC optimiser idle
+         .Parameter(A1(0x80, 0x01), 0x01, 0x00, 0x01, 0x00);
+        // Generation-1 general settings name themselves with identifiers (as a WH-1000XM4 does).
+        Gen1GeneralSetting(d, 0xD1, "TOUCH_PANEL_SETTING", "", on: true);
+        Gen1GeneralSetting(d, 0xD2, "MULTIPOINT_SETTING", "MULTIPOINT_SETTING_SUMMARY", on: false);
         Hosts(d, withClass: false);
         d.On((device, m) =>
         {
@@ -164,9 +203,58 @@ public static class SimulatedProfiles
                 return true;
             }
             if (m.Table == T1 && m.Id == 0x22) { device.CloseChannel(); return true; }
+            // Speak-to-Chat: the on/off notification is followed by one for the separate preview switch.
+            if (m.Table == T1 && m.Id == 0xF8 && m.SubFunction == 0x05 && m.HasBytes(4) && m[2] == 0x01)
+            {
+                device.Parameter(A1(0xF0, 0x05), 0x00, m[3]);
+                device.Notify(T1, 0xF9, 0x05, 0x01, m[3]);
+                device.Notify(T1, 0xF9, 0x05, 0x02, 0x00);
+                return true;
+            }
+            // NC optimiser: start is 84 01 00 01; progress runs through the measuring steps.
+            if (m.Table == T1 && m.Id == 0x84 && m.SubFunction == 0x01 && m.HasBytes(4))
+            {
+                if (m[3] == 0x01)
+                {
+                    foreach (byte step in new byte[] { 0x01, 0x02, 0x10, 0x11 }) device.Notify(T1, 0x85, 0x01, 0x00, step);
+                    device.Parameter(A1(0x80, 0x01), 0x01, 0x01, 0x01, 0x09);
+                    device.Notify(T1, 0x89, 0x01, 0x01, 0x01, 0x01, 0x09);
+                }
+                device.Notify(T1, 0x85, 0x01, 0x00, 0x00);
+                return true;
+            }
+            // Multipoint asks for confirmation (generation-1 alerts 0x06 / 0x07) before it changes.
+            if (m.Table == T1 && m.Id == 0xD8 && m.SubFunction == 0xD2 && m.HasBytes(4))
+            {
+                pendingMultipoint = m[3];
+                device.Notify(T1, 0x99, 0x01, m[3] == 0x01 ? (byte)0x06 : (byte)0x07, 0x01);
+                return true;
+            }
+            if (m.Table == T1 && m.Id == 0x98 && m.HasBytes(4) && m[2] is 0x06 or 0x07)
+            {
+                if (m[3] == 0x01 && pendingMultipoint is { } value)
+                {
+                    device.Parameter(A1(0xD0, 0xD2), 0x01, value);
+                    device.Notify(T1, 0xD9, 0xD2, 0x01, value);
+                }
+                pendingMultipoint = null;
+                return true;
+            }
             return false;
         });
         return d;
+    }
+
+    /// <summary>
+    /// A generation-1 general setting: capability <c>[format, title, summary, kind]</c> with format 0x02
+    /// (identifiers) and kind 0x01 (on/off); parameter <c>[0x01, value]</c> with 0x01 = on.
+    /// </summary>
+    private static void Gen1GeneralSetting(SimulatedDevice d, byte sub, string title, string summary, bool on)
+    {
+        var t = Encoding.ASCII.GetBytes(title);
+        var s = Encoding.ASCII.GetBytes(summary);
+        d.Capability(A1(0xD0, sub), [0x02, (byte)t.Length, .. t, (byte)s.Length, .. s, 0x01]);
+        d.Parameter(A1(0xD0, sub), 0x01, on ? (byte)0x01 : (byte)0x00);
     }
 
     private static SimulatedDevice Base(ProtocolGeneration generation, string model, string firmware, byte? series)
@@ -177,12 +265,12 @@ public static class SimulatedProfiles
         return d;
     }
 
-    private static void GeneralSetting(SimulatedDevice d, byte sub, string title, string? summary, bool on, bool generation1 = false)
+    private static void GeneralSetting(SimulatedDevice d, byte sub, string title, string? summary, bool on)
     {
         var t = Encoding.UTF8.GetBytes(title);
         var s = Encoding.UTF8.GetBytes(summary ?? "");
         d.Capability(A1(0xD0, sub), [0x00, 0x00, (byte)t.Length, .. t, (byte)s.Length, .. s]);
-        d.Parameter(A1(0xD0, sub), generation1 ? [0x01, on ? (byte)0x01 : (byte)0x00] : [0x00, on ? (byte)0x00 : (byte)0x01]);
+        d.Parameter(A1(0xD0, sub), 0x00, on ? (byte)0x00 : (byte)0x01);
     }
 
     /// <summary>Selecting a preset with no bands keeps the stored band values, as a device would report its own curve.</summary>

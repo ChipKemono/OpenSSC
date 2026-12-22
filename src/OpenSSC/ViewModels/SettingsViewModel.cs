@@ -15,7 +15,7 @@ public sealed partial class SettingsViewModel(AppSettings settings, Action<Devic
 
     public string LicenseText =>
         "Free software under the GNU General Public License, version 3 or later. It comes with ABSOLUTELY NO WARRANTY. " +
-        "An independent interoperability project, not made by or affiliated with Sony. Sony, WH-1000X, WF-1000X, LinkBuds and ULT " +
+        "An independent interoperability project, not made by or affiliated with Sony. Sony, WH-1000X, WF-1000X, LinkBuds, ULT, DSEE, STAMINA and Speak-to-Chat " +
         "are trademarks of Sony Group Corporation. Google Fast Pair is a trademark of Google LLC.";
 
     /// <summary>Cycles through the flyout styles so they can be checked without a device.</summary>

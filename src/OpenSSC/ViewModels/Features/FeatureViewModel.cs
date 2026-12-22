@@ -107,6 +107,9 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
 
     protected bool IsEchoOfOwnWrite => DateTime.UtcNow - _lastWrite < EchoWindow;
 
+    /// <summary>True for a few seconds after this card changed a setting (used to tell which card a device question is about).</summary>
+    public bool WroteRecently => IsEchoOfOwnWrite;
+
     /// <summary>Raises a "changed on the device" flyout, unless this is the echo of our own change.</summary>
     protected void RaiseModeChanged(string glyph, string text)
     {

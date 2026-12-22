@@ -16,6 +16,9 @@ public sealed class FrameLink : IAsyncDisposable
     public static readonly TimeSpan DefaultAckTimeout = TimeSpan.FromMilliseconds(1200);
     public const int MaxAttempts = 3;
 
+    /// <summary>Music Centre devices can be busy for seconds; their own app tries this often.</summary>
+    public const int MaxMusicCentreAttempts = 10;
+
     private readonly IByteTransport _transport;
     private readonly string _tag;
     private readonly TimeSpan _ackTimeout;
@@ -42,6 +45,12 @@ public sealed class FrameLink : IAsyncDisposable
     /// <summary>The transport closed or failed. Raised once.</summary>
     public event Action? Closed;
 
+    /// <summary>
+    /// Picks out frames to deliver even when they repeat the previous one exactly. Some devices start
+    /// over by sending their opening message again, which would otherwise look like a resend.
+    /// </summary>
+    public Func<Frame, bool>? NeverDuplicate { get; init; }
+
     public bool IsOpen => Volatile.Read(ref _closed) == 0;
 
     /// <summary>True once at least one of our frames has been acknowledged (session state C).</summary>
@@ -56,7 +65,7 @@ public sealed class FrameLink : IAsyncDisposable
 
     /// <summary>
     /// Sends one frame. For frame types that need it, waits for the acknowledgement and resends up
-    /// to <see cref="MaxAttempts"/> times. Returns false if the frame was never acknowledged.
+    /// to <see cref="MaxAttempts"/> (or <see cref="MaxMusicCentreAttempts"/>) times. Returns false if the frame was never acknowledged.
     /// </summary>
     public async Task<bool> SendAsync(byte frameType, byte[] payload, CancellationToken cancellationToken = default)
     {
@@ -88,7 +97,9 @@ public sealed class FrameLink : IAsyncDisposable
 
         try
         {
-            for (int attempt = 1; attempt <= MaxAttempts && IsOpen; attempt++)
+            int attempts = FrameType.PayloadTable(frameType) is FrameType.Generic or FrameType.SpeakerTable1
+                ? MaxMusicCentreAttempts : MaxAttempts;
+            for (int attempt = 1; attempt <= attempts && IsOpen; attempt++)
             {
                 var ack = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _pendingAck = ack;
@@ -146,6 +157,10 @@ public sealed class FrameLink : IAsyncDisposable
             {
                 int read = await _transport.ReadAsync(buffer, _cts.Token).ConfigureAwait(false);
                 if (read <= 0) break; // the device closed the channel
+                // Until a first frame decodes, keep the raw bytes: a device that talks some other way
+                // would otherwise leave no trace.
+                if (_lastReceived is null && !IsSynchronised)
+                    Log.Trace($"[{_tag}] RX bytes {Convert.ToHexString(buffer, 0, read)}");
                 foreach (var frame in _decoder.Feed(buffer.AsSpan(0, read)))
                     await HandleFrameAsync(frame).ConfigureAwait(false);
             }
@@ -162,7 +177,10 @@ public sealed class FrameLink : IAsyncDisposable
     {
         if (frame.Type == FrameType.Ack)
         {
-            _pendingAck?.TrySetResult(frame.Sequence);
+            // An acknowledgement carrying our own sequence bit belongs to the frame before (a resend
+            // was answered twice). Taking it would put every later frame one acknowledgement behind.
+            Log.Trace($"[{_tag}] RX ack seq={frame.Sequence}");
+            if (frame.Sequence != _txSequence) _pendingAck?.TrySetResult(frame.Sequence);
             return;
         }
 
@@ -175,7 +193,7 @@ public sealed class FrameLink : IAsyncDisposable
 
             // Same sequence bit and bytes again means our acknowledgement was lost: don't dispatch twice.
             if (_lastReceived is { } last && last.Sequence == frame.Sequence && last.Type == frame.Type &&
-                last.Payload.AsSpan().SequenceEqual(frame.Payload))
+                last.Payload.AsSpan().SequenceEqual(frame.Payload) && NeverDuplicate?.Invoke(frame) != true)
                 return;
             _lastReceived = frame;
         }
@@ -202,6 +220,8 @@ public sealed class FrameLink : IAsyncDisposable
     {
         FrameType.ControlTable1 => "T1",
         FrameType.ControlTable2 => "T2",
+        FrameType.Generic => "Tandem",
+        FrameType.SpeakerTable1 => "MC1",
         _ => $"0x{type:X2}",
     };
 }
