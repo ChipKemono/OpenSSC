@@ -10,7 +10,8 @@ public interface ILogSink
 
 /// <summary>
 /// Process-wide logger used by every OpenSSC project. Libraries only write here; the host app
-/// decides where lines end up by adding sinks. Trace lines carry raw protocol traffic.
+/// decides where lines end up by adding sinks. Trace lines carry raw protocol traffic. Bluetooth
+/// addresses are masked in every line.
 /// </summary>
 public static class Log
 {
@@ -39,11 +40,12 @@ public static class Log
     public static void Warn(string message) => Write(LogLevel.Warn, message);
 
     public static void Error(string message, Exception? ex = null) =>
-        Write(LogLevel.Error, ex is null ? message : $"{message}: {ex.GetType().Name}: {ex.Message}");
+        Write(LogLevel.Error, ex is null ? message : $"{message}: {ex}");
 
     private static void Write(LogLevel level, string message)
     {
         var now = DateTime.Now;
+        message = LogText.MaskAddresses(message);
         foreach (var sink in Volatile.Read(ref _sinks))
         {
             try { sink.Write(now, level, message); }

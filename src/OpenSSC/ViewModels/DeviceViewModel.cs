@@ -390,7 +390,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         bool gen2 = session.Generation == ProtocolGeneration.Gen2;
         byte kind = m[1], type = m[2];
         byte actionType = m.ByteAt(3) ?? 0x01;
-        Log.Info($"[{Name}] device asks for confirmation: {Convert.ToHexString(m.Payload)}");
+        Log.Info($"[{Name}] device asks for confirmation: {LogText.Brief(m.Payload)}");
         var askedBy = _features.Where(f => f.WroteRecently).ToList();
 
         byte answer;

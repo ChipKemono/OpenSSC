@@ -67,7 +67,7 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
     {
         _applyDepth++;
         try { OnMessage(message); }
-        catch (Exception ex) { Log.Error($"[{Context.DeviceName}] {GetType().Name} failed on {message}", ex); }
+        catch (Exception ex) { Log.Error($"[{Context.DeviceName}] {GetType().Name} failed on {message.Table} {LogText.Brief(message.Payload)}", ex); }
         finally { _applyDepth--; }
     }
 
@@ -99,7 +99,7 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
     private async Task<bool> SendAndLogAsync(ControlTable table, byte[] payload)
     {
         bool ok = await Context.Channel.SendAsync(table, payload);
-        if (!ok) Log.Warn($"[{Context.DeviceName}] {Title}: device did not acknowledge {Convert.ToHexString(payload)}");
+        if (!ok) Log.Warn($"[{Context.DeviceName}] {Title}: device did not acknowledge {LogText.Brief(payload)}");
         return ok;
     }
 
