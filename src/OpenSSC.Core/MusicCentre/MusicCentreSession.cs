@@ -24,6 +24,7 @@ public abstract class MusicCentreSession : IDeviceSession
     private readonly object _gate = new();
     private readonly List<DeviceControl> _controls = [];
     private readonly Dictionary<string, ControlState> _states = [];
+    private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     protected MusicCentreSession(IByteTransport transport, byte frameType, string tag, SessionOptions? options)
     {
@@ -32,7 +33,12 @@ public abstract class MusicCentreSession : IDeviceSession
         _frameType = frameType;
         _link = new FrameLink(transport, tag, Options.AckTimeout, Options.Time) { NeverDuplicate = IsRestartFrame };
         _link.FrameReceived += OnFrame;
-        _link.Closed += () => { State = SessionState.NoLink; Closed?.Invoke(); };
+        _link.Closed += () =>
+        {
+            State = SessionState.NoLink;
+            _closed.TrySetResult();
+            Closed?.Invoke();
+        };
     }
 
     public string Tag { get; }
@@ -181,9 +187,33 @@ public abstract class MusicCentreSession : IDeviceSession
     /// <summary>The task's result, or null if it takes longer than <paramref name="timeout"/> or the channel closes.</summary>
     protected async Task<T?> WaitAsync<T>(Task<T> task, TimeSpan timeout, CancellationToken cancellationToken) where T : class
     {
-        try { return await task.WaitAsync(timeout, Options.Time, cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            var finished = await Task.WhenAny(task, _closed.Task).WaitAsync(timeout, Options.Time, cancellationToken).ConfigureAwait(false);
+            return finished == task ? await task.ConfigureAwait(false) : null;
+        }
         catch (TimeoutException) { return null; }
     }
+
+    /// <summary>
+    /// Reads a reply, or returns <paramref name="otherwise"/> if there is none or it is too short for
+    /// what it should hold. One bad reply then costs one piece of information, not the connection.
+    /// </summary>
+    protected T Read<T>(byte[]? reply, Func<byte[], T> read, T otherwise)
+    {
+        if (reply is null) return otherwise;
+        try { return read(reply); }
+        catch (Exception ex) when (IsTooShort(ex))
+        {
+            LogTooShort(reply);
+            return otherwise;
+        }
+    }
+
+    /// <summary>What reading past the end of a message throws: from an index, a span or a <see cref="PayloadCursor"/>.</summary>
+    private static bool IsTooShort(Exception ex) => ex is IndexOutOfRangeException or ArgumentOutOfRangeException or MalformedMessageException;
+
+    private void LogTooShort(byte[] payload) => Log.Warn($"[{Tag}] message too short: {Convert.ToHexString(payload)}");
 
     private void OnFrame(Frame frame)
     {
@@ -193,9 +223,11 @@ public abstract class MusicCentreSession : IDeviceSession
             return;
         }
 
+        if (frame.Payload.Length == 0) return;
+
         // Update our own state first, so whoever is waiting for the reply sees it applied.
         try { OnMessage(frame.Payload); }
-        catch (Exception ex) when (ex is IndexOutOfRangeException or MalformedMessageException) { Log.Warn($"[{Tag}] message too short: {Convert.ToHexString(frame.Payload)}"); }
+        catch (Exception ex) when (IsTooShort(ex)) { LogTooShort(frame.Payload); }
 
         Pending[] waiting;
         lock (_pending) waiting = _pending.ToArray();

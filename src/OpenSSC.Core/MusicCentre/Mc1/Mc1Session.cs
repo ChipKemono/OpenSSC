@@ -49,9 +49,9 @@ public sealed class Mc1Session : MusicCentreSession
         for (int attempt = 0; attempt < 2 && protocol is null && IsOpen; attempt++)
             protocol = await QueryAsync(Mc1Message.ProtocolQuery, 0x00, ct).ConfigureAwait(false);
         if (protocol is null) throw new SessionException("The device did not answer the protocol query.");
-        _version = new PayloadCursor(protocol, 2).UInt32();
+        _version = Read(protocol, p => new PayloadCursor(p, 2).UInt32(), 0u);
 
-        byte[] wantedHostInfo = ReadHostInfoRequest(await QueryAsync(Mc1Message.CapabilityQuery, 0x00, ct).ConfigureAwait(false));
+        byte[] wantedHostInfo = Read(await QueryAsync(Mc1Message.CapabilityQuery, 0x00, ct).ConfigureAwait(false), ReadHostInfoRequest, []);
         string? model = await QueryTextAsync(0x00, ct).ConfigureAwait(false);
         string? firmware = await QueryTextAsync(0x01, ct).ConfigureAwait(false);
         var colour = await QueryAsync(Mc1Message.DeviceInfoQuery, 0x03, ct).ConfigureAwait(false);
@@ -82,7 +82,7 @@ public sealed class Mc1Session : MusicCentreSession
         RequestAsync([id, function], p => p.Length >= 2 && p[0] == id + 1 && p[1] == function, ct);
 
     private async Task<string?> QueryTextAsync(byte what, CancellationToken ct) =>
-        await QueryAsync(Mc1Message.DeviceInfoQuery, what, ct).ConfigureAwait(false) is { Length: > 2 } reply ? new PayloadCursor(reply, 2).Text() : null;
+        Read(await QueryAsync(Mc1Message.DeviceInfoQuery, what, ct).ConfigureAwait(false), p => p.Length > 2 ? new PayloadCursor(p, 2).Text() : null, null);
 
     /// <summary><c>[id, function, count, items…]</c></summary>
     private static byte[] ReadList(byte[]? reply)
@@ -93,9 +93,9 @@ public sealed class Mc1Session : MusicCentreSession
     }
 
     /// <summary>The device's ID comes first, then the kinds of host information it wants.</summary>
-    private static byte[] ReadHostInfoRequest(byte[]? reply)
+    private static byte[] ReadHostInfoRequest(byte[] reply)
     {
-        if (reply is not { Length: > 4 }) return [];
+        if (reply.Length <= 4) return [];
         var cursor = new PayloadCursor(reply, 3);
         cursor.Text();
         return cursor.Remaining == 0 ? [] : cursor.Take(Math.Min(cursor.Byte(), cursor.Remaining)).ToArray();
@@ -195,7 +195,7 @@ public sealed class Mc1Session : MusicCentreSession
                 Log.Warn($"[{Tag}] no status for \"{setting.Title}\" ({setting.Id:X4}); leaving it out");
                 continue;
             }
-            if (Describe(setting, status) is not { } editor) continue;
+            if (Read(status, p => Describe(setting, p), null) is not { } editor) continue;
             _editors[setting.Id] = editor;
             _statuses[setting.Id] = status;
             controls.Add(Published(setting, editor));
