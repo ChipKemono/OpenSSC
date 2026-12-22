@@ -15,6 +15,9 @@ public sealed partial class AppSettings : ObservableObject
     private readonly string? _path;
     private bool _loading;
 
+    /// <summary>There is a file whose settings couldn't be read, to be set aside before a new one is written.</summary>
+    private bool _unreadable;
+
     /// <summary>Settings that are not saved anywhere (tests and demo mode).</summary>
     public AppSettings() { }
 
@@ -57,17 +60,18 @@ public sealed partial class AppSettings : ObservableObject
             if (File.Exists(settings._path) && JsonSerializer.Deserialize<Data>(File.ReadAllText(settings._path!)) is { } data)
             {
                 settings._loading = true;
-                settings.ConnectionFlyouts = data.ConnectionFlyouts;
-                settings.ModeFlyouts = data.ModeFlyouts;
-                settings.BatteryFlyouts = data.BatteryFlyouts;
-                settings.FastPairPopups = data.FastPairPopups;
-                settings.LogProtocolTraffic = data.LogProtocolTraffic ?? true;
+                settings.ConnectionFlyouts = data.ConnectionFlyouts ?? settings.ConnectionFlyouts;
+                settings.ModeFlyouts = data.ModeFlyouts ?? settings.ModeFlyouts;
+                settings.BatteryFlyouts = data.BatteryFlyouts ?? settings.BatteryFlyouts;
+                settings.FastPairPopups = data.FastPairPopups ?? settings.FastPairPopups;
+                settings.LogProtocolTraffic = data.LogProtocolTraffic ?? settings.LogProtocolTraffic;
                 settings.FastPairModels = new(data.FastPairModels ?? [], StringComparer.OrdinalIgnoreCase);
             }
         }
         catch (Exception ex)
         {
             Log.Error("Could not read settings", ex);
+            settings._unreadable = true;
         }
         finally
         {
@@ -88,8 +92,22 @@ public sealed partial class AppSettings : ObservableObject
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            if (_unreadable && File.Exists(_path))
+            {
+                File.Move(_path, _path + ".bad", overwrite: true);
+                Log.Warn($"The settings that couldn't be read are kept as {Path.GetFileName(_path)}.bad");
+            }
+            _unreadable = false;
+
+            // Written next to the old file and then swapped, so a crash or power cut never leaves half a file.
             var data = new Data(ConnectionFlyouts, ModeFlyouts, BatteryFlyouts, FastPairPopups, LogProtocolTraffic, FastPairModels);
-            File.WriteAllText(_path, JsonSerializer.Serialize(data, Json));
+            string temporary = _path + ".tmp";
+            using (var file = File.Create(temporary))
+            {
+                JsonSerializer.Serialize(file, data, Json);
+                file.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, _path, overwrite: true);
         }
         catch (Exception ex)
         {
@@ -97,11 +115,12 @@ public sealed partial class AppSettings : ObservableObject
         }
     }
 
+    /// <summary>The file. A setting it doesn't have, because an older version wrote it, keeps its default.</summary>
     private sealed record Data(
-        bool ConnectionFlyouts,
-        bool ModeFlyouts,
-        bool BatteryFlyouts,
-        bool FastPairPopups,
+        bool? ConnectionFlyouts,
+        bool? ModeFlyouts,
+        bool? BatteryFlyouts,
+        bool? FastPairPopups,
         bool? LogProtocolTraffic,
         Dictionary<string, string>? FastPairModels);
 }
