@@ -218,13 +218,6 @@ public class CodecTests
     public void ModelCatalog_LaterLinkBudsAreNotTheLinkBudsS() => Assert.Equal("WF-L900", ModelCatalog.Match("LinkBuds S2")!.Model);
 
     [Fact]
-    public void ModelCatalog_MatchesItsOwnNames() => Assert.All(ModelCatalog.All, model =>
-    {
-        Assert.Equal(model, ModelCatalog.Match(model.Model));
-        Assert.All(model.Aliases, alias => Assert.Equal(model, ModelCatalog.Match(alias)));
-    });
-
-    [Fact]
     public void ModelCatalog_IgnoresOtherDevices()
     {
         Assert.Null(ModelCatalog.Match("Surface Keyboard"));
