@@ -57,12 +57,13 @@ public class ControlCardTests
         Assert.False(bench.Card<KeyAssignmentViewModel>().IsAvailable);
     }
 
-    // Only the order that works: a status that arrives before the keys are known, as the answer to the first query does, is lost.
-    [Fact] // spec §4.9: "one availability byte per key"
-    public void Keys_FollowTheirAvailability()
+    [Theory] // spec §4.9: "one availability byte per key". The answer to the first query comes before the keys are known.
+    [InlineData("T1 F703022030", "T1 F5030001")]
+    [InlineData("T1 F3030001", "T1 F703022030")]
+    public void Keys_FollowTheirAvailability(string first, string second)
     {
         var bench = new CardBench(2, "T1 F3");
-        bench.Receive("T1 F703022030", "T1 F5030001");
+        bench.Receive(first, second);
         Assert.Equal([true, false], bench.Card<KeyAssignmentViewModel>().Keys.Select(k => k.IsEnabled));
     }
 

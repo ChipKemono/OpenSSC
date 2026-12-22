@@ -107,14 +107,8 @@ public class FeatureCatalogTests
         _ => false,
     };
 
-    /// <summary>Known disagreements, left out so that the rest can be checked. Remove a line when it is fixed.</summary>
-    private static bool IsKnownDisagreement(int generation, int table, int id) =>
-        (generation, table, id) == (1, 1, 0xD4) || // makes a card, but isn't listed as handled
-        (generation, table) == (1, 2);             // generation 1 has no table-2 list, yet its IDs count as handled there
-
     [Theory]
-    [InlineData(1, 1)]
-    [InlineData(1, 2)]
+    [InlineData(1, 1)] // generation 1 has no list for table 2
     [InlineData(2, 1)]
     [InlineData(2, 2)]
     public void IsHandled_AgreesWithTheCardsForEveryCapability(int generation, int table)
@@ -122,7 +116,6 @@ public class FeatureCatalogTests
         var wrong = new List<string>();
         for (int id = 0; id <= 0xFF; id++)
         {
-            if (IsKnownDisagreement(generation, table, id)) continue;
             var bench = new CardBench(generation, $"T{table} {id:X2}");
             bool isUsed = bench.Cards.Any(c => c is not (FastPairCardViewModel or DeviceInfoViewModel)) ||
                           BatteryViewModel.Queries(bench.Context).Any() || HasNoCardOfItsOwn(generation, table, id);
