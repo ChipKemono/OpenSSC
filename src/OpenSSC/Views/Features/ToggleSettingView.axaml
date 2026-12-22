@@ -9,7 +9,7 @@
     <c:FASettingsExpander.Footer>
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
-        <ToggleSwitch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}" />
+        <ToggleSwitch AutomationProperties.Name="{Binding Title}" IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}" />
       </StackPanel>
     </c:FASettingsExpander.Footer>
   </c:FASettingsExpander>

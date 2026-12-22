@@ -10,14 +10,14 @@
     <c:FASettingsExpander.Footer>
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
-        <ComboBox MinWidth="200" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" IsEnabled="{Binding IsEnabled}" />
+        <ComboBox AutomationProperties.Name="{Binding Title}" MinWidth="200" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" IsEnabled="{Binding IsEnabled}" />
       </StackPanel>
     </c:FASettingsExpander.Footer>
 
     <c:FASettingsExpanderItem Content="Bass boost level" Description="Extra low-end power"
                               IsVisible="{Binding HasBassMode}">
       <c:FASettingsExpanderItem.Footer>
-        <ComboBox MinWidth="160" ItemsSource="{Binding BassModes}" SelectedItem="{Binding SelectedBassMode}" />
+        <ComboBox AutomationProperties.Name="Bass boost level" MinWidth="160" ItemsSource="{Binding BassModes}" SelectedItem="{Binding SelectedBassMode}" />
       </c:FASettingsExpanderItem.Footer>
     </c:FASettingsExpanderItem>
 

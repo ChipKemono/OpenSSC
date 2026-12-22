@@ -9,13 +9,18 @@
     <c:FASettingsExpander.Footer>
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
-        <c:FAProgressRing IsIndeterminate="True" Width="16" Height="16" IsVisible="{Binding IsChanging}" />
+        <c:FAProgressRing AutomationProperties.Name="Changing mode" IsIndeterminate="True" Width="16" Height="16" IsVisible="{Binding IsChanging}" />
       </StackPanel>
     </c:FASettingsExpander.Footer>
 
     <c:FASettingsExpanderItem>
-      <ListBox Classes="Tiles" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+      <ListBox Classes="Tiles" AutomationProperties.Name="{Binding Title}" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
                AutoScrollToSelectedItem="False" Margin="0,4,0,-4" IsEnabled="{Binding IsEnabled}">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:NoiseModeOption">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Label}" />
+          </Style>
+        </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:NoiseModeOption">
             <StackPanel Width="148" Margin="12,12" Spacing="8">
@@ -31,7 +36,7 @@
                               Description="How strongly outside noise is cancelled"
                               IsVisible="{Binding HasStrength}" IsEnabled="{Binding IsNoiseCancelling}">
       <c:FASettingsExpanderItem.Footer>
-        <ComboBox MinWidth="220" ItemsSource="{Binding Strengths}" SelectedItem="{Binding SelectedStrength}" />
+        <ComboBox AutomationProperties.Name="Noise cancelling strength" MinWidth="220" ItemsSource="{Binding Strengths}" SelectedItem="{Binding SelectedStrength}" />
       </c:FASettingsExpanderItem.Footer>
     </c:FASettingsExpanderItem>
 
@@ -40,7 +45,7 @@
                               IsVisible="{Binding HasAmbientLevel}" IsEnabled="{Binding IsAmbient}">
       <c:FASettingsExpanderItem.Footer>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Slider Width="220" Minimum="1" Maximum="{Binding AmbientLevelMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+          <Slider AutomationProperties.Name="Ambient sound level" Width="220" Minimum="1" Maximum="{Binding AmbientLevelMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
                   Value="{Binding AmbientLevel}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding AmbientLevel}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
         </StackPanel>
@@ -51,7 +56,7 @@
                               Description="Let voices through while reducing other ambient sound"
                               IsVisible="{Binding HasVoiceFocus}" IsEnabled="{Binding IsAmbient}">
       <c:FASettingsExpanderItem.Footer>
-        <ToggleSwitch IsChecked="{Binding VoiceFocus}" />
+        <ToggleSwitch AutomationProperties.Name="Focus on voices" IsChecked="{Binding VoiceFocus}" />
       </c:FASettingsExpanderItem.Footer>
     </c:FASettingsExpanderItem>
 
@@ -60,9 +65,9 @@
                               IsVisible="{Binding HasAdaptation}">
       <c:FASettingsExpanderItem.Footer>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <ComboBox MinWidth="140" ItemsSource="{Binding AdaptationSensitivities}" SelectedItem="{Binding SelectedSensitivity}"
+          <ComboBox AutomationProperties.Name="Sensitivity" MinWidth="140" ItemsSource="{Binding AdaptationSensitivities}" SelectedItem="{Binding SelectedSensitivity}"
                     IsEnabled="{Binding AdaptationOn}" ToolTip.Tip="Sensitivity" />
-          <ToggleSwitch IsChecked="{Binding AdaptationOn}" />
+          <ToggleSwitch AutomationProperties.Name="Adapt to noise around you" IsChecked="{Binding AdaptationOn}" />
         </StackPanel>
       </c:FASettingsExpanderItem.Footer>
     </c:FASettingsExpanderItem>

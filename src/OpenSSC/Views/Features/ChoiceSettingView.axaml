@@ -9,7 +9,7 @@
     <c:FASettingsExpander.Footer>
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
-        <ComboBox MinWidth="220" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsEnabled="{Binding IsEnabled}" />
+        <ComboBox AutomationProperties.Name="{Binding Title}" MinWidth="220" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsEnabled="{Binding IsEnabled}" />
       </StackPanel>
     </c:FASettingsExpander.Footer>
   </c:FASettingsExpander>

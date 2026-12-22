@@ -22,6 +22,18 @@
   </Style>
   <Style Selector="TextBlock.Glyph">
     <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+    <!-- Icons only decorate; what they mean is in the text beside them or in the name of their button. -->
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+  </Style>
+
+  <!-- Settings cards for screen readers: the header is called what the card is called (by default it takes
+       the first text inside, such as "Experimental"), and descriptions can be read. -->
+  <Style Selector="c|FASettingsExpander /template/ Expander /template/ ToggleButton">
+    <Setter Property="AutomationProperties.Name" Value="{Binding $parent[c:FASettingsExpander].Header}" />
+    <Setter Property="AutomationProperties.HelpText" Value="{Binding $parent[c:FASettingsExpander].Description}" />
+  </Style>
+  <Style Selector="c|FASettingsExpanderItem /template/ TextBlock#DescriptionText">
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Content" />
   </Style>
 
   <!-- A card without content has a header button that does nothing, and the halves of a slider's track

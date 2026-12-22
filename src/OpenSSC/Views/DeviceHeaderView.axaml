@@ -52,7 +52,7 @@
       </Grid>
     </Border>
 
-    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsConnecting}" Margin="2,0" />
+    <ProgressBar AutomationProperties.Name="Connecting" IsIndeterminate="True" IsVisible="{Binding IsConnecting}" Margin="2,0" />
 
     <c:FAInfoBar Severity="Error" IsClosable="False" IsOpen="{Binding IsFailed}"
                  Title="Settings unavailable" Message="{Binding ErrorMessage}">

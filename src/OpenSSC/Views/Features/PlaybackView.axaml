@@ -10,13 +10,13 @@
       <StackPanel Orientation="Horizontal" Spacing="4">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}" Margin="0,0,8,0"><TextBlock Text="Experimental" /></Border>
         <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasTransport}">
-          <Button Command="{Binding PreviousCommand}" ToolTip.Tip="Previous track">
+          <Button Command="{Binding PreviousCommand}" ToolTip.Tip="Previous track" AutomationProperties.Name="Previous track">
             <TextBlock Classes="Glyph" Text="&#xE892;" />
           </Button>
-          <Button Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play or pause">
+          <Button Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play or pause" AutomationProperties.Name="Play or pause">
             <TextBlock Classes="Glyph" Text="{Binding PlayPauseGlyph}" />
           </Button>
-          <Button Command="{Binding NextCommand}" ToolTip.Tip="Next track">
+          <Button Command="{Binding NextCommand}" ToolTip.Tip="Next track" AutomationProperties.Name="Next track">
             <TextBlock Classes="Glyph" Text="&#xE893;" />
           </Button>
         </StackPanel>
@@ -26,10 +26,10 @@
     <c:FASettingsExpanderItem Content="Volume" Description="The device's own volume" IsVisible="{Binding HasVolume}">
       <c:FASettingsExpanderItem.Footer>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <ToggleButton IsChecked="{Binding IsMuted}" IsVisible="{Binding HasMute}" ToolTip.Tip="Mute">
+          <ToggleButton IsChecked="{Binding IsMuted}" IsVisible="{Binding HasMute}" ToolTip.Tip="Mute" AutomationProperties.Name="Mute">
             <TextBlock Classes="Glyph" Text="&#xE74F;" />
           </ToggleButton>
-          <Slider Width="220" Minimum="0" Maximum="{Binding VolumeMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+          <Slider AutomationProperties.Name="Volume" Width="220" Minimum="0" Maximum="{Binding VolumeMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
                   Value="{Binding Volume}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding Volume}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
         </StackPanel>

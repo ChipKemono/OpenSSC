@@ -28,14 +28,14 @@
                   <TextBlock Classes="Caption" Text="{Binding StatusText}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <ProgressBar IsIndeterminate="True" Width="64" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
-                  <Button Content="Play here" Command="{Binding PlayHereCommand}"
+                  <ProgressBar AutomationProperties.Name="{Binding DisplayName, StringFormat='Working on {0}'}" IsIndeterminate="True" Width="64" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+                  <Button Content="Play here" AutomationProperties.Name="{Binding DisplayName, StringFormat='Play here, {0}'}" Command="{Binding PlayHereCommand}"
                           IsVisible="{Binding CanPlayHere}" IsEnabled="{Binding IsIdle}" />
-                  <Button Content="Disconnect" Command="{Binding DisconnectCommand}"
+                  <Button Content="Disconnect" AutomationProperties.Name="{Binding DisplayName, StringFormat='Disconnect {0}'}" Command="{Binding DisconnectCommand}"
                           IsVisible="{Binding IsConnected}" IsEnabled="{Binding IsIdle}" />
-                  <Button Content="Connect" Command="{Binding ConnectCommand}"
+                  <Button Content="Connect" AutomationProperties.Name="{Binding DisplayName, StringFormat='Connect {0}'}" Command="{Binding ConnectCommand}"
                           IsVisible="{Binding !IsConnected}" IsEnabled="{Binding IsIdle}" />
-                  <Button Content="Unpair" Command="{Binding UnpairCommand}" IsEnabled="{Binding IsIdle}" />
+                  <Button Content="Unpair" AutomationProperties.Name="{Binding DisplayName, StringFormat='Unpair {0}'}" Command="{Binding UnpairCommand}" IsEnabled="{Binding IsIdle}" />
                 </StackPanel>
               </Grid>
             </DataTemplate>

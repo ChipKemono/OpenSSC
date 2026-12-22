@@ -23,7 +23,7 @@
           </Grid>
           <StackPanel IsVisible="{Binding IsEqualiser}" Spacing="8">
             <fv:EqBandsView Bands="{Binding BandSliders}" IsEnabled="{Binding IsEnabled}" />
-            <Button Content="Reset to flat" Command="{Binding ResetToFlatCommand}" IsEnabled="{Binding IsEnabled}" />
+            <Button Content="Reset to flat" AutomationProperties.Name="{Binding Title, StringFormat='Reset to flat, {0}'}" Command="{Binding ResetToFlatCommand}" IsEnabled="{Binding IsEnabled}" />
           </StackPanel>
         </StackPanel>
       </DataTemplate>

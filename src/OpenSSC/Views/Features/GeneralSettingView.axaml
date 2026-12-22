@@ -9,8 +9,8 @@
     <c:FASettingsExpander.Footer>
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
-        <ToggleSwitch IsChecked="{Binding IsOn}" IsVisible="{Binding !IsList}" />
-        <ComboBox MinWidth="180" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsVisible="{Binding IsList}" />
+        <ToggleSwitch AutomationProperties.Name="{Binding Title}" IsChecked="{Binding IsOn}" IsVisible="{Binding !IsList}" />
+        <ComboBox AutomationProperties.Name="{Binding Title}" MinWidth="180" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsVisible="{Binding IsList}" />
       </StackPanel>
     </c:FASettingsExpander.Footer>
   </c:FASettingsExpander>

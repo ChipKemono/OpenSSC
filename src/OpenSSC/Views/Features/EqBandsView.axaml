@@ -13,7 +13,7 @@
       <DataTemplate DataType="snd:EqBandViewModel">
         <StackPanel Width="64" Spacing="6">
           <TextBlock Text="{Binding ValueText}" HorizontalAlignment="Center" FontWeight="SemiBold" />
-          <Slider Orientation="Vertical" Height="170" HorizontalAlignment="Center"
+          <Slider AutomationProperties.Name="{Binding Label, StringFormat='Equaliser, {0}'}" Orientation="Vertical" Height="170" HorizontalAlignment="Center"
                   Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Value}"
                   TickFrequency="1" IsSnapToTickEnabled="True" />
           <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Classes="Caption" />

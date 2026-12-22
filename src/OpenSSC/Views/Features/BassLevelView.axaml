@@ -9,7 +9,7 @@
     <c:FASettingsExpander.Footer>
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
-        <Slider Width="220" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Level}"
+        <Slider AutomationProperties.Name="{Binding Title}" Width="220" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Level}"
                 TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
         <TextBlock Text="{Binding Level}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
       </StackPanel>
