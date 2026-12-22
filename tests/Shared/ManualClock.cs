@@ -49,6 +49,12 @@ public sealed class ManualClock : TimeProvider
         }
     }
 
+    /// <summary>
+    /// Completes once no timer is running, and fails if one stays. .NET releases a timer just after
+    /// the code that waited for it resumes, so this can't be checked at a single instant.
+    /// </summary>
+    public Task IdleAsync() => Eventually.TrueAsync(() => Armed.Count == 0, "every timer stopped");
+
     /// <summary>Waits until something is waiting for this long, then lets that much time pass.</summary>
     public async Task PassAsync(TimeSpan due)
     {
