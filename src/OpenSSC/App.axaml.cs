@@ -25,11 +25,13 @@ public partial class App : Application
     private DeviceRegistry? _registry;
     private FastPairService? _fastPair;
     private MainWindowViewModel? _mainViewModel;
-    private MainWindow? _mainWindow;
-    private FlyoutWindow? _flyout;
-    private NearbyDevicePopup? _nearby;
+    private readonly ReusableWindow<MainWindow> _mainWindow;
+    private readonly ReusableWindow<FlyoutWindow> _flyout = new(() => new FlyoutWindow());
+    private readonly ReusableWindow<NearbyDevicePopup> _nearby = new(() => new NearbyDevicePopup());
     private EventWaitHandle? _showSignal;
     private bool _exiting;
+
+    public App() => _mainWindow = new(CreateMainWindow);
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -58,9 +60,6 @@ public partial class App : Application
         };
 
         var dialogs = new DialogService(ShowMainWindow);
-        _flyout = new FlyoutWindow();
-        _nearby = new NearbyDevicePopup();
-
         _registry = new DeviceRegistry(_settings, dialogs, Program.Options.Demo);
         _registry.Notice += (device, notice) => OnDeviceNotice(device, notice);
 
@@ -69,7 +68,7 @@ public partial class App : Application
             _fastPair = new FastPairService(_settings, new WindowsNearbyDevices());
             _fastPair.DeviceOffered += device =>
             {
-                if (!_exiting) _nearby.Offer(device);
+                if (!_exiting) _nearby.Get().Offer(device);
             };
             _fastPair.Apply();
             _registry.PropertyChanged += (_, e) =>
@@ -98,26 +97,23 @@ public partial class App : Application
         if (wanted) ShowFlyout(notice);
     }
 
-    private void ShowFlyout(DeviceNotice notice) => _flyout?.ShowNotice(notice);
+    private void ShowFlyout(DeviceNotice notice) => _flyout.Get().ShowNotice(notice);
+
+    private MainWindow CreateMainWindow()
+    {
+        var window = new MainWindow { DataContext = _mainViewModel };
+        window.Closing += MainWindow.HideInsteadOfClosing;
+        return window;
+    }
 
     private MainWindow ShowMainWindow()
     {
-        if (_mainWindow is null)
-        {
-            _mainWindow = new MainWindow { DataContext = _mainViewModel };
-            _mainWindow.Closing += (_, e) =>
-            {
-                if (_exiting) return;
-                // Close to the notification area: the app keeps watching devices for flyouts.
-                e.Cancel = true;
-                _mainWindow.Hide();
-            };
-        }
-        if (_exiting) return _mainWindow;
-        _mainWindow.Show();
-        if (_mainWindow.WindowState == WindowState.Minimized) _mainWindow.WindowState = WindowState.Normal;
-        _mainWindow.Activate();
-        return _mainWindow;
+        var window = _mainWindow.Get();
+        if (_exiting) return window;
+        window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+        return window;
     }
 
     private void CreateTrayIcon()
