@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Lighting"
+             xmlns:val="using:OpenSSC.Core.Values"
+             x:Class="OpenSSC.Views.Features.LightingView"
+             x:DataType="vm:LightingViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True">
+    <c:FASettingsExpander.Footer>
+      <ToggleSwitch IsChecked="{Binding LightsOn}" IsEnabled="{Binding IsEnabled}" />
+    </c:FASettingsExpander.Footer>
+
+    <c:FASettingsExpanderItem>
+      <StackPanel Spacing="8" Margin="0,4">
+        <TextBlock Text="Light mode" FontWeight="SemiBold" />
+        <ListBox Classes="Tiles" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+                 AutoScrollToSelectedItem="False" IsEnabled="{Binding IsEnabled}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="val:ValueOption">
+              <TextBlock Text="{Binding Label}" MinWidth="112" TextAlignment="Center" Margin="14,9" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

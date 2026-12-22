@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Power"
+             x:Class="OpenSSC.Views.Features.PowerActionsView"
+             x:DataType="vm:PowerActionsViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <Button Content="Turn off" Command="{Binding PowerOffCommand}" IsVisible="{Binding CanPowerOff}" />
+    </c:FASettingsExpander.Footer>
+
+    <c:FASettingsExpanderItem Content="Reset settings" IsVisible="{Binding CanReset}"
+                              Description="Return sound, noise control and button settings to their defaults. Paired devices are kept.">
+      <c:FASettingsExpanderItem.Footer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Border Classes="Badge"><TextBlock Text="Experimental" /></Border>
+          <Button Content="Reset settings" Command="{Binding ResetSettingsCommand}" />
+        </StackPanel>
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="Factory reset" IsVisible="{Binding CanReset}"
+                              Description="Erase every setting and paired device, including this PC">
+      <c:FASettingsExpanderItem.Footer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Border Classes="Badge"><TextBlock Text="Experimental" /></Border>
+          <Button Content="Factory reset" Command="{Binding FactoryResetCommand}" />
+        </StackPanel>
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

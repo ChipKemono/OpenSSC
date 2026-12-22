@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Connections"
+             x:Class="OpenSSC.Views.Features.FastPairCardView"
+             x:DataType="vm:FastPairCardViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <ToggleSwitch IsChecked="{Binding Settings.FastPairPopups}" />
+    </c:FASettingsExpander.Footer>
+  </c:FASettingsExpander>
+</UserControl>

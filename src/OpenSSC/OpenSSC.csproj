@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The OpenSSC desktop app: Avalonia + FluentAvalonia UI using MVVM (CommunityToolkit.Mvvm).
+    ViewModels/ holds presentation logic, Views/ the XAML, Services/ app-level plumbing.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\openssc.ico</ApplicationIcon>
+    <AssemblyName>OpenSSC</AssemblyName>
+    <RootNamespace>OpenSSC</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="FluentAvaloniaUI" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OpenSSC.Core\OpenSSC.Core.csproj" />
+    <ProjectReference Include="..\OpenSSC.Bluetooth\OpenSSC.Bluetooth.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenSSC.App.Tests" />
+  </ItemGroup>
+</Project>

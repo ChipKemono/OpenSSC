@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.General"
+             x:Class="OpenSSC.Views.Features.DeviceInfoView"
+             x:DataType="vm:DeviceInfoViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpanderItem>
+      <StackPanel Spacing="16" Margin="0,4">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:InfoRow">
+              <Grid ColumnDefinitions="180,*" Margin="0,3">
+                <TextBlock Classes="Caption" Text="{Binding Label}" VerticalAlignment="Center" />
+                <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Spacing="6" IsVisible="{Binding HasCapabilities}">
+          <TextBlock Text="Features the device reports" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding Capabilities}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:CapabilityRow">
+                <Grid ColumnDefinitions="80,*,Auto" Margin="0,2">
+                  <TextBlock Classes="Caption" Text="{Binding Code}" FontFamily="Cascadia Mono, Consolas, monospace" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="Caption" Text="{Binding SupportText}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

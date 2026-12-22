@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Controls"
+             x:Class="OpenSSC.Views.Features.PlaybackView"
+             x:DataType="vm:PlaybackViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}" Margin="0,0,8,0"><TextBlock Text="Experimental" /></Border>
+        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasTransport}">
+          <Button Command="{Binding PreviousCommand}" ToolTip.Tip="Previous track">
+            <TextBlock Classes="Glyph" Text="&#xE892;" />
+          </Button>
+          <Button Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play or pause">
+            <TextBlock Classes="Glyph" Text="{Binding PlayPauseGlyph}" />
+          </Button>
+          <Button Command="{Binding NextCommand}" ToolTip.Tip="Next track">
+            <TextBlock Classes="Glyph" Text="&#xE893;" />
+          </Button>
+        </StackPanel>
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+
+    <c:FASettingsExpanderItem Content="Volume" Description="The device's own volume" IsVisible="{Binding HasVolume}">
+      <c:FASettingsExpanderItem.Footer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <ToggleButton IsChecked="{Binding IsMuted}" IsVisible="{Binding HasMute}" ToolTip.Tip="Mute">
+            <TextBlock Classes="Glyph" Text="&#xE74F;" />
+          </ToggleButton>
+          <Slider Width="220" Minimum="0" Maximum="{Binding VolumeMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+                  Value="{Binding Volume}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Volume}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+        </StackPanel>
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

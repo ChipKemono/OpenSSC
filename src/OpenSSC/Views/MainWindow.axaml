@@ -1,0 +1,92 @@
+<ui:FAAppWindow xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="using:FluentAvalonia.UI.Windowing"
+                xmlns:c="using:FluentAvalonia.UI.Controls"
+                xmlns:vm="using:OpenSSC.ViewModels"
+                xmlns:v="using:OpenSSC.Views"
+                x:Class="OpenSSC.Views.MainWindow"
+                x:DataType="vm:MainWindowViewModel"
+                Title="OpenSSC"
+                Icon="/Assets/openssc.ico"
+                Width="1120" Height="800"
+                MinWidth="820" MinHeight="540"
+                WindowStartupLocation="CenterScreen"
+                TransparencyLevelHint="Mica"
+                Background="Transparent">
+
+  <!-- The content area shows the page that matches the current view-model's type. -->
+  <ui:FAAppWindow.DataTemplates>
+    <DataTemplate DataType="vm:DeviceViewModel">
+      <v:DevicePageView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <v:SettingsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:EmptyStateViewModel">
+      <v:EmptyStateView />
+    </DataTemplate>
+  </ui:FAAppWindow.DataTemplates>
+
+  <Grid RowDefinitions="48,*">
+    <!-- Title bar, as in Windows 11 Settings. Not hit-testable, so it drags the window. -->
+    <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,0,0" IsHitTestVisible="False">
+      <Image Source="/Assets/openssc.png" Width="16" Height="16" VerticalAlignment="Center" />
+      <TextBlock Text="OpenSSC" FontSize="12" VerticalAlignment="Center" />
+      <Border Classes="Chip" IsVisible="{Binding Registry.IsDemo}" VerticalAlignment="Center">
+        <TextBlock Text="Demo devices" />
+      </Border>
+    </StackPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="300,*">
+      <!-- Sidebar: Sony devices paired with this PC, then Settings -->
+      <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="8,0,8,8">
+        <TextBlock Text="Devices" Classes="Caption" Margin="16,4,0,8" />
+
+        <c:FAInfoBar Grid.Row="1" Severity="Warning" IsClosable="False" Margin="4,0,4,8"
+                     IsOpen="{Binding !Registry.IsBluetoothAvailable}"
+                     Title="Bluetooth is off"
+                     Message="Turn Bluetooth on to use your devices." />
+
+        <ListBox Grid.Row="2" Classes="Nav" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="vm:DeviceViewModel">
+              <Grid ColumnDefinitions="Auto,*,Auto" Height="56">
+                <TextBlock Classes="Glyph" Text="{Binding Glyph}" FontSize="20"
+                           Margin="14,0,14,0" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="Caption" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="Glyph" Text="{Binding Battery.Glyph}" FontSize="14"
+                           Margin="8,0,12,0" VerticalAlignment="Center"
+                           IsVisible="{Binding Battery.HasReading}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <TextBlock Grid.Row="2" Classes="Caption" TextWrapping="Wrap" Margin="16,8"
+                   IsVisible="{Binding !HasDevices}"
+                   Text="Sony devices paired with this PC appear here." />
+
+        <Button Grid.Row="3" Classes="NavButton" Classes.Selected="{Binding IsSettingsOpen}"
+                Command="{Binding OpenSettingsCommand}">
+          <Grid ColumnDefinitions="Auto,Auto,*" Height="40">
+            <Border Classes="SelectionPill" IsVisible="{Binding IsSettingsOpen}" />
+            <TextBlock Grid.Column="1" Classes="Glyph" Text="&#xE713;" FontSize="16" Margin="16,0,16,0" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Text="Settings" VerticalAlignment="Center" />
+          </Grid>
+        </Button>
+      </Grid>
+
+      <!-- Content area, raised like the Windows 11 Settings page surface -->
+      <Border Grid.Column="1"
+              Background="{DynamicResource LayerFillColorDefaultBrush}"
+              BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+              BorderThickness="1,1,0,0"
+              CornerRadius="8,0,0,0">
+        <ContentControl Content="{Binding CurrentPage}" />
+      </Border>
+    </Grid>
+  </Grid>
+</ui:FAAppWindow>

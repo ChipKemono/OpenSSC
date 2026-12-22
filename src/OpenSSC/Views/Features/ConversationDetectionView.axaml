@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.NoiseControl"
+             x:Class="OpenSSC.Views.Features.ConversationDetectionView"
+             x:DataType="vm:ConversationDetectionViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <ToggleSwitch IsChecked="{Binding IsOn}" IsEnabled="{Binding IsEnabled}" />
+    </c:FASettingsExpander.Footer>
+
+    <c:FASettingsExpanderItem Content="Sensitivity" Description="How readily your voice is detected"
+                              IsVisible="{Binding HasDetails}" IsEnabled="{Binding IsOn}">
+      <c:FASettingsExpanderItem.Footer>
+        <ComboBox MinWidth="180" ItemsSource="{Binding Sensitivities}" SelectedItem="{Binding SelectedSensitivity}" />
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="Focus on voices" Description="Emphasise voices while the conversation lasts"
+                              IsVisible="{Binding HasVoiceEmphasis}" IsEnabled="{Binding IsOn}">
+      <c:FASettingsExpanderItem.Footer>
+        <ToggleSwitch IsChecked="{Binding VoiceEmphasis}" />
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="End after silence" Description="When to go back to your music"
+                              IsVisible="{Binding HasDetails}" IsEnabled="{Binding IsOn}">
+      <c:FASettingsExpanderItem.Footer>
+        <ComboBox MinWidth="220" ItemsSource="{Binding Timeouts}" SelectedItem="{Binding SelectedTimeout}" />
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

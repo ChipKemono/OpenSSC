@@ -1,0 +1,91 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="OpenSSC.Flyouts.FlyoutWindow"
+        Title="OpenSSC flyout"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        SizeToContent="Width"
+        Height="48"
+        MinWidth="192"
+        Focusable="False"
+        TransparencyLevelHint="AcrylicBlur"
+        Background="Transparent">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="OsdBackground" Color="#D21F1F1F" />
+          <SolidColorBrush x:Key="OsdBorder" Color="#33FFFFFF" />
+          <SolidColorBrush x:Key="OsdForeground" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="OsdTrack" Color="#8BFFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="OsdBackground" Color="#D8F3F3F3" />
+          <SolidColorBrush x:Key="OsdBorder" Color="#1F000000" />
+          <SolidColorBrush x:Key="OsdForeground" Color="#E4000000" />
+          <SolidColorBrush x:Key="OsdTrack" Color="#72000000" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <!-- Geometry matches the Windows 11 volume OSD: 192 x 48, 8 px corners, 4 px track from x=42 to x=152. -->
+  <Border x:Name="Surface"
+          CornerRadius="8"
+          BorderThickness="1"
+          Background="{DynamicResource OsdBackground}"
+          BorderBrush="{DynamicResource OsdBorder}"
+          Opacity="0"
+          RenderTransform="translateY(12px)">
+    <Border.Transitions>
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.167" Easing="CubicEaseOut" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25" Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+    <Grid ColumnDefinitions="41,Auto,Auto" Height="46">
+      <TextBlock x:Name="GlyphText"
+                 Grid.Column="0"
+                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                 FontSize="16"
+                 Foreground="{DynamicResource OsdForeground}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 Margin="1,0,0,0" />
+
+      <!-- Progress mode -->
+      <Grid x:Name="Track" Grid.Column="1" Width="110" Height="4" VerticalAlignment="Center">
+        <Border CornerRadius="2" Background="{DynamicResource OsdTrack}" />
+        <Grid x:Name="FillHost" ColumnDefinitions="0*,100*">
+          <Border CornerRadius="2" Background="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Grid>
+      </Grid>
+
+      <!-- Text mode -->
+      <TextBlock x:Name="LabelText"
+                 Grid.Column="1"
+                 FontSize="14"
+                 Foreground="{DynamicResource OsdForeground}"
+                 VerticalAlignment="Center"
+                 Margin="2,0,16,1"
+                 MaxWidth="320"
+                 TextTrimming="CharacterEllipsis"
+                 IsVisible="False" />
+
+      <TextBlock x:Name="ValueText"
+                 Grid.Column="2"
+                 FontSize="14"
+                 Foreground="{DynamicResource OsdForeground}"
+                 MinWidth="40"
+                 Padding="0,0,2,0"
+                 TextAlignment="Center"
+                 VerticalAlignment="Center"
+                 Margin="0,0,0,1" />
+    </Grid>
+  </Border>
+</Window>

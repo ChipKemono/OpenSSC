@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:OpenSSC.ViewModels"
+             xmlns:v="using:OpenSSC.Views"
+             xmlns:fv="using:OpenSSC.Views.Features"
+             xmlns:gen="using:OpenSSC.ViewModels.Features.Generic"
+             xmlns:snd="using:OpenSSC.ViewModels.Features.Sound"
+             xmlns:nc="using:OpenSSC.ViewModels.Features.NoiseControl"
+             xmlns:ctl="using:OpenSSC.ViewModels.Features.Controls"
+             xmlns:lit="using:OpenSSC.ViewModels.Features.Lighting"
+             xmlns:con="using:OpenSSC.ViewModels.Features.Connections"
+             xmlns:pwr="using:OpenSSC.ViewModels.Features.Power"
+             xmlns:gnr="using:OpenSSC.ViewModels.Features.General"
+             x:Class="OpenSSC.Views.DevicePageView"
+             x:DataType="vm:DeviceViewModel">
+
+  <!-- Each feature view-model type has its own view in Views/Features. -->
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="gen:ToggleSettingViewModel"><fv:ToggleSettingView /></DataTemplate>
+    <DataTemplate DataType="gen:ChoiceSettingViewModel"><fv:ChoiceSettingView /></DataTemplate>
+    <DataTemplate DataType="snd:SoundEffectViewModel"><fv:SoundEffectView /></DataTemplate>
+    <DataTemplate DataType="snd:EqualizerViewModel"><fv:EqualizerView /></DataTemplate>
+    <DataTemplate DataType="snd:CustomEqViewModel"><fv:CustomEqView /></DataTemplate>
+    <DataTemplate DataType="snd:BassLevelViewModel"><fv:BassLevelView /></DataTemplate>
+    <DataTemplate DataType="nc:NoiseControlViewModel"><fv:NoiseControlView /></DataTemplate>
+    <DataTemplate DataType="nc:NcOptimizerViewModel"><fv:NcOptimizerView /></DataTemplate>
+    <DataTemplate DataType="nc:ConversationDetectionViewModel"><fv:ConversationDetectionView /></DataTemplate>
+    <DataTemplate DataType="ctl:KeyAssignmentViewModel"><fv:KeyAssignmentView /></DataTemplate>
+    <DataTemplate DataType="ctl:PlaybackViewModel"><fv:PlaybackView /></DataTemplate>
+    <DataTemplate DataType="ctl:CallSettingsViewModel"><fv:CallSettingsView /></DataTemplate>
+    <DataTemplate DataType="lit:LightingViewModel"><fv:LightingView /></DataTemplate>
+    <DataTemplate DataType="con:PairedHostsViewModel"><fv:PairedHostsView /></DataTemplate>
+    <DataTemplate DataType="con:FastPairCardViewModel"><fv:FastPairCardView /></DataTemplate>
+    <DataTemplate DataType="pwr:AutoPowerOffViewModel"><fv:AutoPowerOffView /></DataTemplate>
+    <DataTemplate DataType="pwr:PowerActionsViewModel"><fv:PowerActionsView /></DataTemplate>
+    <DataTemplate DataType="pwr:UsbPortViewModel"><fv:UsbPortView /></DataTemplate>
+    <DataTemplate DataType="gnr:GeneralSettingViewModel"><fv:GeneralSettingView /></DataTemplate>
+    <DataTemplate DataType="gnr:DeviceInfoViewModel"><fv:DeviceInfoView /></DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="Auto,Auto,*">
+    <v:DeviceHeaderView Margin="36,24,36,0" MaxWidth="1000" />
+
+    <!-- Tabs -->
+    <TabStrip Grid.Row="1" Margin="28,12,28,0" MaxWidth="1008"
+              ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
+              IsVisible="{Binding IsConnected}">
+      <TabStrip.ItemTemplate>
+        <DataTemplate DataType="vm:FeatureSectionViewModel">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="Glyph" Text="{Binding Glyph}" FontSize="14" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Title}" FontSize="14" VerticalAlignment="Center" />
+          </StackPanel>
+        </DataTemplate>
+      </TabStrip.ItemTemplate>
+    </TabStrip>
+
+    <ScrollViewer Grid.Row="2" IsVisible="{Binding IsConnected}">
+      <StackPanel Margin="36,12,36,36" MaxWidth="1000" Spacing="4">
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoadingFeatures}" Margin="2,0,2,8" />
+        <ItemsControl ItemsSource="{Binding CurrentFeatures}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

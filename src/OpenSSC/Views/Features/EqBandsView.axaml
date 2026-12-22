@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:snd="using:OpenSSC.ViewModels.Features.Sound"
+             x:Class="OpenSSC.Views.Features.EqBandsView">
+  <!-- A row of vertical equaliser sliders; the bands come from the Bands property. -->
+  <ItemsControl x:Name="Items">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" Spacing="4" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate DataType="snd:EqBandViewModel">
+        <StackPanel Width="64" Spacing="6">
+          <TextBlock Text="{Binding ValueText}" HorizontalAlignment="Center" FontWeight="SemiBold" />
+          <Slider Orientation="Vertical" Height="170" HorizontalAlignment="Center"
+                  Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Value}"
+                  TickFrequency="1" IsSnapToTickEnabled="True" />
+          <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Classes="Caption" />
+        </StackPanel>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

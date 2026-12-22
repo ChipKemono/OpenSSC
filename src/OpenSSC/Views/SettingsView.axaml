@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels"
+             x:Class="OpenSSC.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel Margin="36,24,36,36" MaxWidth="1000" Spacing="4">
+      <TextBlock Classes="PageTitle" Text="Settings" Margin="0,0,0,8" />
+
+      <TextBlock Classes="SectionHeader" Text="Flyouts" Margin="1,8,0,8" />
+      <c:FASettingsExpander Header="Device flyouts"
+                            Description="Windows-style pop-ups above the taskbar. They never take focus, and clicks pass through them."
+                            IsExpanded="True">
+        <c:FASettingsExpander.IconSource>
+          <c:FAFontIconSource Glyph="&#xE8BD;" FontFamily="{StaticResource IconFont}" />
+        </c:FASettingsExpander.IconSource>
+        <c:FASettingsExpander.Footer>
+          <Button Content="Show a test flyout" Command="{Binding TestFlyoutCommand}" />
+        </c:FASettingsExpander.Footer>
+        <c:FASettingsExpanderItem Content="Connected and disconnected" Description="Shows the device and its battery level when it connects">
+          <c:FASettingsExpanderItem.Footer>
+            <ToggleSwitch IsChecked="{Binding Settings.ConnectionFlyouts}" />
+          </c:FASettingsExpanderItem.Footer>
+        </c:FASettingsExpanderItem>
+        <c:FASettingsExpanderItem Content="Changes made on the device" Description="Noise control, sound mode, equaliser and lighting changes made with the device's own buttons">
+          <c:FASettingsExpanderItem.Footer>
+            <ToggleSwitch IsChecked="{Binding Settings.ModeFlyouts}" />
+          </c:FASettingsExpanderItem.Footer>
+        </c:FASettingsExpanderItem>
+        <c:FASettingsExpanderItem Content="Battery" Description="Low battery at 20% and 10%, and when charging starts">
+          <c:FASettingsExpanderItem.Footer>
+            <ToggleSwitch IsChecked="{Binding Settings.BatteryFlyouts}" />
+          </c:FASettingsExpanderItem.Footer>
+        </c:FASettingsExpanderItem>
+      </c:FASettingsExpander>
+
+      <TextBlock Classes="SectionHeader" Text="Bluetooth" />
+      <c:FASettingsExpander Header="Google Fast Pair pop-ups"
+                            Description="When a supported Sony device is in pairing mode near this PC, offer to connect it">
+        <c:FASettingsExpander.IconSource>
+          <c:FAFontIconSource Glyph="&#xE702;" FontFamily="{StaticResource IconFont}" />
+        </c:FASettingsExpander.IconSource>
+        <c:FASettingsExpander.Footer>
+          <ToggleSwitch IsChecked="{Binding Settings.FastPairPopups}" />
+        </c:FASettingsExpander.Footer>
+      </c:FASettingsExpander>
+
+      <TextBlock Classes="SectionHeader" Text="App" />
+      <c:FASettingsExpander Header="Start with Windows"
+                            Description="Start in the notification area when you sign in, so flyouts work right away">
+        <c:FASettingsExpander.IconSource>
+          <c:FAFontIconSource Glyph="&#xE7E8;" FontFamily="{StaticResource IconFont}" />
+        </c:FASettingsExpander.IconSource>
+        <c:FASettingsExpander.Footer>
+          <ToggleSwitch IsChecked="{Binding Settings.StartWithWindows}" />
+        </c:FASettingsExpander.Footer>
+      </c:FASettingsExpander>
+
+      <c:FASettingsExpander Header="Diagnostics"
+                            Description="The log helps when a control doesn't behave as expected on your model">
+        <c:FASettingsExpander.IconSource>
+          <c:FAFontIconSource Glyph="&#xE9D9;" FontFamily="{StaticResource IconFont}" />
+        </c:FASettingsExpander.IconSource>
+        <c:FASettingsExpander.Footer>
+          <Button Content="Open log folder" Command="{Binding OpenLogFolderCommand}" />
+        </c:FASettingsExpander.Footer>
+        <c:FASettingsExpanderItem Content="Log settings traffic" Description="Record every message exchanged with your devices">
+          <c:FASettingsExpanderItem.Footer>
+            <ToggleSwitch IsChecked="{Binding Settings.LogProtocolTraffic}" />
+          </c:FASettingsExpanderItem.Footer>
+        </c:FASettingsExpanderItem>
+      </c:FASettingsExpander>
+
+      <c:FASettingsExpander Header="Quit OpenSSC" Description="Closing the window keeps OpenSSC running in the notification area">
+        <c:FASettingsExpander.IconSource>
+          <c:FAFontIconSource Glyph="&#xE711;" FontFamily="{StaticResource IconFont}" />
+        </c:FASettingsExpander.IconSource>
+        <c:FASettingsExpander.Footer>
+          <Button Content="Quit" Command="{Binding QuitCommand}" />
+        </c:FASettingsExpander.Footer>
+      </c:FASettingsExpander>
+
+      <TextBlock Classes="SectionHeader" Text="About" />
+      <Border Classes="Card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding VersionText}" FontWeight="SemiBold" />
+          <TextBlock Classes="Caption" TextWrapping="Wrap" Text="{Binding LicenseText}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

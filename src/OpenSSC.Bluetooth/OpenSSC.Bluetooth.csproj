@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Windows Bluetooth integration: RFCOMM and GATT control transports, the paired-device watcher,
+    adapter state, and Google Fast Pair discovery and pairing. Everything Windows-specific about
+    talking to devices lives here; the protocol itself is in OpenSSC.Core.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>OpenSSC.Bluetooth</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OpenSSC.Core\OpenSSC.Core.csproj" />
+  </ItemGroup>
+</Project>

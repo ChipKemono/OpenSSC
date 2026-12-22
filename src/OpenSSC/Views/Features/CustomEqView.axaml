@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Sound"
+             xmlns:fv="using:OpenSSC.Views.Features"
+             x:Class="OpenSSC.Views.Features.CustomEqView"
+             x:DataType="vm:CustomEqViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True">
+    <c:FASettingsExpanderItem>
+      <Grid ColumnDefinitions="Auto,*" Margin="0,8">
+        <fv:EqBandsView Bands="{Binding Bands}" IsEnabled="{Binding IsEnabled}" />
+        <StackPanel Grid.Column="1" Margin="32,0,0,0" VerticalAlignment="Center" Spacing="8">
+          <TextBlock Classes="Caption" TextWrapping="Wrap" MaxWidth="320" HorizontalAlignment="Left"
+                     Text="The device reports its own band count and frequencies." />
+          <Button Content="Reset to flat" Command="{Binding ResetToFlatCommand}" IsEnabled="{Binding IsEnabled}" Margin="0,8,0,0" />
+        </StackPanel>
+      </Grid>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

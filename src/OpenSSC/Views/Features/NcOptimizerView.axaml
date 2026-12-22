@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.NoiseControl"
+             x:Class="OpenSSC.Views.Features.NcOptimizerView"
+             x:DataType="vm:NcOptimizerViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+        <TextBlock Classes="Caption" Text="{Binding ResultText}" VerticalAlignment="Center" />
+        <TextBlock Classes="Caption" Text="{Binding ProgressText}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
+        <c:FAProgressRing IsIndeterminate="True" Width="16" Height="16" IsVisible="{Binding IsRunning}" />
+        <Button Content="Start" Command="{Binding StartCommand}" IsVisible="{Binding IsIdle}" />
+        <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" />
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+  </c:FASettingsExpander>
+</UserControl>

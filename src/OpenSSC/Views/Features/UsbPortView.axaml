@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Power"
+             x:Class="OpenSSC.Views.Features.UsbPortView"
+             x:DataType="vm:UsbPortViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+        <TextBlock Classes="Glyph" Text="&#xE7BA;" FontSize="16" VerticalAlignment="Center"
+                   Foreground="{DynamicResource SystemFillColorCautionBrush}" IsVisible="{Binding MoistureDetected}" />
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+  </c:FASettingsExpander>
+</UserControl>

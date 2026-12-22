@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Controls"
+             x:Class="OpenSSC.Views.Features.CallSettingsView"
+             x:DataType="vm:CallSettingsViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+    </c:FASettingsExpander.Footer>
+
+    <c:FASettingsExpanderItem Content="Hear your own voice" Description="How loudly you hear yourself during calls">
+      <c:FASettingsExpanderItem.Footer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Slider Width="220" Minimum="0" Maximum="{Binding OwnVoiceMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+                  Value="{Binding OwnVoiceLevel}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding OwnVoiceLevel}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+        </StackPanel>
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="Call volume" IsVisible="{Binding HasCallVolume}">
+      <c:FASettingsExpanderItem.Footer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Slider Width="220" Minimum="0" Maximum="{Binding CallVolumeMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+                  Value="{Binding CallVolume}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding CallVolume}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+        </StackPanel>
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

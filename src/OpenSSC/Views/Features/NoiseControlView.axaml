@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.NoiseControl"
+             x:Class="OpenSSC.Views.Features.NoiseControlView"
+             x:DataType="vm:NoiseControlViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+        <c:FAProgressRing IsIndeterminate="True" Width="16" Height="16" IsVisible="{Binding IsChanging}" />
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+
+    <c:FASettingsExpanderItem>
+      <ListBox Classes="Tiles" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+               AutoScrollToSelectedItem="False" Margin="0,4,0,-4" IsEnabled="{Binding IsEnabled}">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="vm:NoiseModeOption">
+            <StackPanel Width="148" Margin="12,12" Spacing="8">
+              <TextBlock Classes="Glyph" Text="{Binding Glyph}" FontSize="22" HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="Noise cancelling strength"
+                              Description="How strongly outside noise is cancelled"
+                              IsVisible="{Binding HasStrength}" IsEnabled="{Binding IsNoiseCancelling}">
+      <c:FASettingsExpanderItem.Footer>
+        <ComboBox MinWidth="220" ItemsSource="{Binding Strengths}" SelectedItem="{Binding SelectedStrength}" />
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="Ambient sound level"
+                              Description="How much outside sound comes through"
+                              IsVisible="{Binding HasAmbientLevel}" IsEnabled="{Binding IsAmbient}">
+      <c:FASettingsExpanderItem.Footer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Slider Width="220" Minimum="1" Maximum="{Binding AmbientLevelMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+                  Value="{Binding AmbientLevel}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding AmbientLevel}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+        </StackPanel>
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="Focus on voices"
+                              Description="Let voices through while reducing other ambient sound"
+                              IsVisible="{Binding HasVoiceFocus}" IsEnabled="{Binding IsAmbient}">
+      <c:FASettingsExpanderItem.Footer>
+        <ToggleSwitch IsChecked="{Binding VoiceFocus}" />
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+
+    <c:FASettingsExpanderItem Content="Adapt to noise around you"
+                              Description="Adjusts noise cancelling as your surroundings change"
+                              IsVisible="{Binding HasAdaptation}">
+      <c:FASettingsExpanderItem.Footer>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <ComboBox MinWidth="140" ItemsSource="{Binding AdaptationSensitivities}" SelectedItem="{Binding SelectedSensitivity}"
+                    IsEnabled="{Binding AdaptationOn}" ToolTip.Tip="Sensitivity" />
+          <ToggleSwitch IsChecked="{Binding AdaptationOn}" />
+        </StackPanel>
+      </c:FASettingsExpanderItem.Footer>
+    </c:FASettingsExpanderItem>
+  </c:FASettingsExpander>
+</UserControl>

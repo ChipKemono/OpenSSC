@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Sound"
+             x:Class="OpenSSC.Views.Features.BassLevelView"
+             x:DataType="vm:BassLevelViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+        <Slider Width="220" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Level}"
+                TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Level}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+  </c:FASettingsExpander>
+</UserControl>

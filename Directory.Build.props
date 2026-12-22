@@ -1,0 +1,19 @@
+<Project>
+  <!-- Settings shared by every project in the repository. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+
+    <Version>0.9.0</Version>
+    <Authors>OpenSSC contributors</Authors>
+    <Product>OpenSSC (Open Source Sound Connect)</Product>
+    <Copyright>Copyright (C) 2026 OpenSSC contributors</Copyright>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <RepositoryType>git</RepositoryType>
+
+    <!-- Windows 10 2004+ is the oldest release with the Bluetooth APIs OpenSSC uses. -->
+    <WindowsTargetFramework>net10.0-windows10.0.22621.0</WindowsTargetFramework>
+  </PropertyGroup>
+</Project>

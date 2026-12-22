@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.Controls"
+             x:Class="OpenSSC.Views.Features.KeyAssignmentView"
+             x:DataType="vm:KeyAssignmentViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True"
+                        ItemsSource="{Binding Keys}">
+    <c:FASettingsExpander.Footer>
+      <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+    </c:FASettingsExpander.Footer>
+    <c:FASettingsExpander.ItemTemplate>
+      <DataTemplate DataType="vm:KeyViewModel">
+        <c:FASettingsExpanderItem Content="{Binding Label}" IsEnabled="{Binding IsEnabled}">
+          <c:FASettingsExpanderItem.Footer>
+            <ComboBox MinWidth="240" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" />
+          </c:FASettingsExpanderItem.Footer>
+        </c:FASettingsExpanderItem>
+      </DataTemplate>
+    </c:FASettingsExpander.ItemTemplate>
+  </c:FASettingsExpander>
+</UserControl>

@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:OpenSSC.ViewModels.Features.General"
+             x:Class="OpenSSC.Views.Features.GeneralSettingView"
+             x:DataType="vm:GeneralSettingViewModel"
+             IsVisible="{Binding IsAvailable}">
+  <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
+    <c:FASettingsExpander.Footer>
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
+        <ToggleSwitch IsChecked="{Binding IsOn}" IsVisible="{Binding !IsList}" />
+        <ComboBox MinWidth="180" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsVisible="{Binding IsList}" />
+      </StackPanel>
+    </c:FASettingsExpander.Footer>
+  </c:FASettingsExpander>
+</UserControl>

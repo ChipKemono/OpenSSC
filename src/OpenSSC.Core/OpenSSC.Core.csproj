@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Platform-independent heart of OpenSSC: the Sony framed control protocol, the connection and
+    session state machines, value tables, the model catalogue and a protocol simulator.
+    Nothing in here touches Windows, Bluetooth APIs or the UI, so it is fully unit-testable.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>OpenSSC.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenSSC.Core.Tests" />
+  </ItemGroup>
+</Project>

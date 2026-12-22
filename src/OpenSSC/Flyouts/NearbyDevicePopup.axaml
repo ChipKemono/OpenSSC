@@ -1,0 +1,80 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:OpenSSC.ViewModels"
+        x:Class="OpenSSC.Flyouts.NearbyDevicePopup"
+        x:DataType="vm:NearbyDeviceViewModel"
+        Title="New device nearby"
+        WindowDecorations="None"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        Width="364"
+        SizeToContent="Height"
+        TransparencyLevelHint="AcrylicBlur"
+        Background="Transparent">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PopupBackground" Color="#E21F1F1F" />
+          <SolidColorBrush x:Key="PopupBorder" Color="#33FFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="PopupBackground" Color="#E8F3F3F3" />
+          <SolidColorBrush x:Key="PopupBorder" Color="#1F000000" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+
+  <!-- Styled like a Windows 11 notification. Takes clicks, but never takes focus. -->
+  <Border x:Name="Surface" CornerRadius="8" BorderThickness="1"
+          Background="{DynamicResource PopupBackground}"
+          BorderBrush="{DynamicResource PopupBorder}"
+          Opacity="0" RenderTransform="translateX(24px)">
+    <Border.Transitions>
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut" />
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.3" Easing="CubicEaseOut" />
+      </Transitions>
+    </Border.Transitions>
+    <Grid RowDefinitions="Auto,Auto,Auto" Margin="16,12,16,16">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Classes="Glyph" Text="&#xE702;" FontSize="12" VerticalAlignment="Center"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        <TextBlock Grid.Column="1" Text="OpenSSC · Fast Pair" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Button Grid.Column="2" Width="32" Height="28" Padding="0" Margin="0,-4,-8,0"
+                Background="Transparent" BorderThickness="0" ToolTip.Tip="Dismiss"
+                Command="{Binding DismissCommand}">
+          <TextBlock Classes="Glyph" Text="&#xE711;" FontSize="10" />
+        </Button>
+      </Grid>
+
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,10,0,0">
+        <Border Width="48" Height="48" CornerRadius="6" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+          <TextBlock Classes="Glyph" Text="{Binding Glyph}" FontSize="26"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+      </Grid>
+
+      <Grid Grid.Row="2" ColumnDefinitions="*,8,*" Margin="0,14,0,0">
+        <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Content="{Binding ConnectText}" Command="{Binding ConnectCommand}" IsVisible="{Binding IsIdle}" />
+        <Button Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Content="Dismiss" Command="{Binding DismissCommand}" IsVisible="{Binding IsIdle}" />
+        <Button Grid.ColumnSpan="3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Content="Done" Command="{Binding DismissCommand}" IsVisible="{Binding IsDone}" />
+        <ProgressBar Grid.ColumnSpan="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

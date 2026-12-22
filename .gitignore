@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+publish/
+artifacts/
+
+# IDE and tooling
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# Test results and snapshots written by the UI smoke tests
+TestResults/
+tests/**/snapshots/
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Snapshot of the pre-rewrite MVP, kept locally for reference (not part of the repository)
+.mvp-backup/
