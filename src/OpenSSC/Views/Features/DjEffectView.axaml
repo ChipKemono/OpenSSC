@@ -15,19 +15,37 @@
     </c:FASettingsExpander.Footer>
 
     <c:FASettingsExpanderItem IsVisible="{Binding HasEffect}">
-      <!-- The DJ pad: a click plays the effect at that point. Dragging does nothing. -->
-      <Border x:Name="Pad" Height="180" CornerRadius="8" Margin="0,4" Cursor="Hand"
+      <!-- The DJ pad: a click plays the effect at that point. With the keyboard, the arrow keys move the marker
+           and Enter or Space plays the effect there. -->
+      <Border x:Name="Pad" Height="180" CornerRadius="8" Margin="0,4" Cursor="Hand" Focusable="True"
+              AutomationProperties.Name="DJ pad" AutomationProperties.ControlTypeOverride="Button"
+              AutomationProperties.AccessibilityView="Content"
+              AutomationProperties.HelpText="Move the marker with the arrow keys, and play the effect with Enter or Space."
               Background="{DynamicResource ControlFillColorSecondaryBrush}"
               BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
               IsEnabled="{Binding IsEnabled}">
+        <Border.Styles>
+          <!-- Faint while the pad has the focus, solid while it's pressed. -->
+          <Style Selector="Ellipse#Touch">
+            <Setter Property="IsVisible" Value="False" />
+            <Setter Property="Opacity" Value="0.45" />
+          </Style>
+          <Style Selector="Border#Pad:focus Ellipse#Touch">
+            <Setter Property="IsVisible" Value="True" />
+          </Style>
+          <Style Selector="Ellipse#Touch.Pressed">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Opacity" Value="0.85" />
+          </Style>
+        </Border.Styles>
         <Panel>
           <Rectangle Width="1" HorizontalAlignment="Center" Fill="{DynamicResource ControlStrokeColorDefaultBrush}" />
           <Rectangle Height="1" VerticalAlignment="Center" Fill="{DynamicResource ControlStrokeColorDefaultBrush}" />
           <TextBlock Text="{Binding PadHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" IsHitTestVisible="False" />
           <Ellipse x:Name="Touch" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Top"
-                   Fill="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.85"
-                   IsVisible="{Binding IsPadActive}" IsHitTestVisible="False" />
+                   Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                   Classes.Pressed="{Binding IsPadActive}" IsHitTestVisible="False" />
         </Panel>
       </Border>
     </c:FASettingsExpanderItem>
