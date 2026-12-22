@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenSSC.Core.Catalog;
+using OpenSSC.Core.Codecs;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Messages;
@@ -271,16 +272,9 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
 
     private static IEnumerable<OutgoingMessage> HeaderQueries(FeatureContext c)
     {
-        if (c.IsGen2)
-        {
-            if (c.Supports(ControlTable.Table1, 0x12)) yield return new(ControlTable.Table1, [0x12, 0x02]); // active codec
-            if (c.Supports(ControlTable.Table1, 0x13)) yield return new(ControlTable.Table1, [0x12, 0x03]); // upscaling indicator
-        }
-        else
-        {
-            if (c.Supports(ControlTable.Table1, 0x13)) yield return new(ControlTable.Table1, [MessageGroups.Gen1Table1.CodecQuery, 0x00]);
-            if (c.Supports(ControlTable.Table1, 0x12)) yield return new(ControlTable.Table1, [MessageGroups.Gen1Table1.UpscalingIndicatorQuery, 0x00]);
-        }
+        var (codec, upscaling) = c.IsGen2 ? ((byte)0x12, (byte)0x13) : ((byte)0x13, (byte)0x12);
+        if (c.Supports(ControlTable.Table1, codec)) yield return new(ControlTable.Table1, StreamStatusCodec.CodecQuery(c.Generation));
+        if (c.Supports(ControlTable.Table1, upscaling)) yield return new(ControlTable.Table1, StreamStatusCodec.UpscalingQuery(c.Generation));
     }
 
     private async Task PollBatteryAsync(Func<Task> query, CancellationToken ct)
@@ -366,104 +360,65 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     {
         if (_session is not { } session) return;
         if (Battery.Apply(m, session.Generation)) return;
-        if (ApplyHeader(m, session.Generation)) return;
-        if (m.Table == ControlTable.Table1 && m.Id == AlertNotifyId)
+        if (StreamStatusCodec.DecodeCodec(m, session.Generation) is { } codec)
         {
-            AnswerAlertAsync(session, m, _sessionCts?.Token ?? default).LogFailure($"[{Name}] answering a question from the device");
+            Codec = CommonValues.CodecName(codec);
+            return;
+        }
+        // The upscaling card reads this one too, to name the DSEE version.
+        if (StreamStatusCodec.DecodeUpscaling(m, session.Generation) is { State: not null } upscaling)
+            UpscalingText = upscaling.IsActive ? $"{CommonValues.UpscalingName(upscaling.Variant) ?? "Upscaling"} active" : null;
+        if (AlertCodec.IsAlert(m))
+        {
+            if (AlertCodec.Decode(m, session.Generation) is { } alert)
+                AnswerAlertAsync(session, alert, _sessionCts?.Token ?? default).LogFailure($"[{Name}] answering a question from the device");
             return;
         }
         foreach (var feature in _features.ToArray()) feature.Receive(m);
     }
 
-    private bool ApplyHeader(ProtocolMessage m, ProtocolGeneration generation)
-    {
-        if (m.Table != ControlTable.Table1 || !m.HasBytes(3)) return false;
-        if (generation == ProtocolGeneration.Gen2 && m.Id is 0x13 or 0x15)
-        {
-            if (m.SubFunction == 0x02)
-            {
-                Codec = CommonValues.CodecName(m[2]);
-                return true;
-            }
-            if (m.SubFunction == 0x03 && m.HasBytes(4))
-            {
-                ApplyUpscaling(m[2], m[3]);
-                return false; // the upscaling card also reads it, to name the DSEE version
-            }
-            return false;
-        }
-        if (generation == ProtocolGeneration.Gen1 && m.Id is MessageGroups.Gen1Table1.UpscalingIndicatorReply
-                or MessageGroups.Gen1Table1.UpscalingIndicatorNotify && m.HasBytes(4))
-        {
-            ApplyUpscaling(m[2], m[3]);
-            return false;
-        }
-        if (generation == ProtocolGeneration.Gen1 && m.Id is MessageGroups.Gen1Table1.CodecReply or MessageGroups.Gen1Table1.CodecNotify)
-        {
-            Codec = CommonValues.CodecName(m[2]);
-            return true;
-        }
-        return false;
-    }
-
-    /// <summary>Header text while upscaling is working on the current stream, such as "DSEE Extreme active".</summary>
-    private void ApplyUpscaling(byte variant, byte state) =>
-        UpscalingText = state == 0x01 ? $"{CommonValues.UpscalingName(variant) ?? "Upscaling"} active" : null;
-
-    private const byte AlertNotifyId = MessageGroups.Gen2Table1.Alerts + (byte)Operation.ParameterNotify;
-    private const byte AlertAnswerId = MessageGroups.Gen2Table1.Alerts + (byte)Operation.ParameterSet;
-
     /// <summary>
-    /// The device asks the host to confirm something (spec §4.9 "alerts", §6.4), for example before
-    /// turning on STAMINA mode or changing multipoint. The device names the question with a
-    /// message-type code; known codes are explained in words (<see cref="AlertValues"/>).
-    /// Layouts, both generations: <c>[0x99, kind, message type, action type]</c>, answered with
-    /// <c>[0x98, kind, message type, answer]</c>. Generation 2 kind 0x02 asks for a side instead.
-    /// If the answer is no, the setting that prompted the question is read again, so its control
-    /// goes back to what the device kept.
+    /// The device asks something, for example before turning on STAMINA mode or changing multipoint.
+    /// It names the question with a code; known codes are explained in words (<see cref="AlertValues"/>).
+    /// If the answer is no, the setting that prompted the question is read again, so its control goes
+    /// back to what the device kept.
     /// </summary>
-    private async Task AnswerAlertAsync(DeviceSession session, ProtocolMessage m, CancellationToken ct)
+    private async Task AnswerAlertAsync(DeviceSession session, DeviceAlert alert, CancellationToken ct)
     {
-        if (!m.HasBytes(3)) return;
-        bool gen2 = session.Generation == ProtocolGeneration.Gen2;
-        byte kind = m[1], type = m[2];
-        byte actionType = m.ByteAt(3) ?? 0x01;
-        Log.Info($"[{Name}] device asks for confirmation: kind 0x{kind:X2}, message 0x{type:X2}, action 0x{actionType:X2}");
+        Log.Info($"[{Name}] device asks for confirmation: kind 0x{alert.Kind:X2}, message 0x{alert.MessageType:X2}{(alert.IsNotice ? ", notice only" : "")}");
         var askedBy = _features.Where(f => f.WroteRecently).ToList();
-
-        byte answer;
-        if (gen2 && kind == 0x02)
-        {
-            int? side = await _services.Dialogs.ChooseAsync(Name, $"{Name} needs you to choose a side to continue.", "Left", "Right", cancellationToken: ct);
-            answer = side switch { 0 => 0x01, 1 => 0x02, _ => AlertValues.Negative };
-        }
-        else
-        {
-            var text = AlertValues.Describe(gen2, type);
-            if (actionType == AlertValues.ConfirmationOnly)
-            {
-                await _services.Dialogs.InformAsync(text?.Title ?? Name,
-                    text?.Message ?? $"{Name} sent a notice that OpenSSC doesn't recognise. The log has its number.", ct);
-                answer = AlertValues.Positive;
-            }
-            else
-            {
-                bool ok = text is null
-                    ? await _services.Dialogs.ConfirmAsync(Name,
-                        $"{Name} is asking you to confirm {(askedBy is [var card] ? $"a change, probably to \"{card.Title}\"" : "a change")}. " +
-                        "OpenSSC doesn't recognise the question. If you aren't sure, choose Not now.",
-                        "Continue", "Not now", ct)
-                    : await _services.Dialogs.ConfirmAsync(text.Title, text.Message, text.ConfirmText, text.CancelText, ct);
-                answer = ok ? AlertValues.Positive : AlertValues.Negative;
-            }
-        }
+        byte answer = await AskAsync(alert, session.Generation, askedBy, ct);
         if (ct.IsCancellationRequested || !session.IsOpen) return; // the question closed by itself
-        await session.SendAsync(ControlTable.Table1, [AlertAnswerId, kind, type, answer], ct);
+        await session.SendAsync(ControlTable.Table1, AlertCodec.Answer(alert, answer), ct);
 
         if (answer == AlertValues.Negative)
             foreach (var feature in askedBy)
                 foreach (var query in feature.InitialQueries())
                     await session.SendAsync(query.Table, query.Payload, ct);
+    }
+
+    private async Task<byte> AskAsync(DeviceAlert alert, ProtocolGeneration generation, IReadOnlyList<FeatureViewModel> askedBy, CancellationToken ct)
+    {
+        var dialogs = _services.Dialogs;
+        if (alert.AsksForSide)
+        {
+            int? side = await dialogs.ChooseAsync(Name, $"{Name} needs you to choose a side to continue.", "Left", "Right", cancellationToken: ct);
+            return side switch { 0 => 0x01, 1 => 0x02, _ => AlertValues.Negative };
+        }
+
+        var text = AlertValues.Describe(generation == ProtocolGeneration.Gen2, alert.MessageType);
+        if (alert.IsNotice)
+        {
+            await dialogs.InformAsync(text?.Title ?? Name,
+                text?.Message ?? $"{Name} sent a notice that OpenSSC doesn't recognise. The log has its number.", ct);
+            return AlertValues.Positive;
+        }
+
+        text ??= new AlertText(Name,
+            $"{Name} is asking you to confirm {(askedBy is [var card] ? $"a change, probably to \"{card.Title}\"" : "a change")}. " +
+            "OpenSSC doesn't recognise the question. If you aren't sure, choose Not now.");
+        bool ok = await dialogs.ConfirmAsync(text.Title, text.Message, text.ConfirmText, text.CancelText, ct);
+        return ok ? AlertValues.Positive : AlertValues.Negative;
     }
 
     private void RaiseNotice(DeviceNotice notice) => Notice?.Invoke(this, notice);

@@ -1,3 +1,4 @@
+using OpenSSC.Core.Codecs;
 using OpenSSC.Core.Messages;
 using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Values;
@@ -32,15 +33,9 @@ public static class SettingDefinitions
     /// <summary>The model's DSEE version, from the catalogue, until the device names it itself.</summary>
     private static string? UpscalingTitle(FeatureContext c) => c.Model?.Upscaling;
 
-    /// <summary>Generation 2 upscaling indicator: common status 0x13 / 0x15, sub-function 0x03, variant at offset 2.</summary>
-    private static string? Gen2UpscalingIndicator(ProtocolMessage m) =>
-        m.Table == ControlTable.Table1 && m.Id is 0x13 or 0x15 && m.SubFunction == 0x03 && m.ByteAt(2) is { } v
-            ? CommonValues.UpscalingName(v) : null;
-
-    /// <summary>Generation 1 upscaling indicator: reply 0x15 / notification 0x17, variant at offset 2.</summary>
-    private static string? Gen1UpscalingIndicator(ProtocolMessage m) =>
-        m.Table == ControlTable.Table1 && m.Id is Gen1Table1.UpscalingIndicatorReply or Gen1Table1.UpscalingIndicatorNotify &&
-        m.ByteAt(2) is { } v ? CommonValues.UpscalingName(v) : null;
+    /// <summary>The DSEE version, from the upscaling indicator.</summary>
+    private static Func<ProtocolMessage, string?> UpscalingIndicator(ProtocolGeneration generation) =>
+        m => StreamStatusCodec.DecodeUpscaling(m, generation) is { } status ? CommonValues.UpscalingName(status.Variant) : null;
 
     public static IReadOnlyList<SettingDefinition> All { get; } =
     [
@@ -51,7 +46,7 @@ public static class SettingDefinitions
             Glyph = Glyphs.Music, Section = FeatureSection.Sound, Generation = G2,
             Address = T1(Gen2Table1.Audio, 0x01), Capabilities = [0xE2], Coding = OnOffCoding.OneIsOn,
             ExclusiveGroup = "upscaling", Experimental = false,
-            TitleFor = UpscalingTitle, TitleFromMessage = Gen2UpscalingIndicator,
+            TitleFor = UpscalingTitle, TitleFromMessage = UpscalingIndicator(ProtocolGeneration.Gen2),
         },
         new()
         {
@@ -59,7 +54,7 @@ public static class SettingDefinitions
             Glyph = Glyphs.Music, Section = FeatureSection.Sound, Generation = G2,
             Address = T1(Gen2Table1.Audio, 0x0B), Capabilities = [0xED], Coding = OnOffCoding.OneIsOn,
             ExclusiveGroup = "upscaling",
-            TitleFor = UpscalingTitle, TitleFromMessage = Gen2UpscalingIndicator,
+            TitleFor = UpscalingTitle, TitleFromMessage = UpscalingIndicator(ProtocolGeneration.Gen2),
         },
         new()
         {
@@ -67,7 +62,7 @@ public static class SettingDefinitions
             Glyph = Glyphs.Music, Section = FeatureSection.Sound, Generation = G1,
             Address = T1(Gen1Table1.Audio, 0x02), Capabilities = [0xE2], ValueOffset = 3, Coding = OnOffCoding.OneIsOn,
             Experimental = false,
-            TitleFor = UpscalingTitle, TitleFromMessage = Gen1UpscalingIndicator,
+            TitleFor = UpscalingTitle, TitleFromMessage = UpscalingIndicator(ProtocolGeneration.Gen1),
         },
         new()
         {
