@@ -11,7 +11,7 @@ internal sealed class FakeDialogs(bool confirm = true) : IDialogService
 {
     public List<string> Asked { get; } = [];
 
-    public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel")
+    public Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel", CancellationToken cancellationToken = default)
     {
         Asked.Add(title);
         Messages.Add(message);
@@ -20,14 +20,14 @@ internal sealed class FakeDialogs(bool confirm = true) : IDialogService
 
     public List<string> Messages { get; } = [];
 
-    public Task InformAsync(string title, string message)
+    public Task InformAsync(string title, string message, CancellationToken cancellationToken = default)
     {
         Asked.Add(title);
         Messages.Add(message);
         return Task.CompletedTask;
     }
 
-    public Task<int?> ChooseAsync(string title, string message, string first, string second, string cancelText = "Cancel")
+    public Task<int?> ChooseAsync(string title, string message, string first, string second, string cancelText = "Cancel", CancellationToken cancellationToken = default)
     {
         Asked.Add(title);
         return Task.FromResult<int?>(confirm ? 0 : null);

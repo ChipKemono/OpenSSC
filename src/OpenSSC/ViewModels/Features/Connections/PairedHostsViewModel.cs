@@ -93,10 +93,8 @@ public sealed partial class PairedHostsViewModel : FeatureViewModel
 
     private async Task ActAsync(PairedHostViewModel host, HostAction action)
     {
-        if (action == HostAction.Unpair && !await Context.Dialogs.ConfirmAsync(
-                $"Unpair {host.DisplayName}?",
-                $"{Context.DeviceName} will forget this device. To use them together again, put {Context.DeviceName} in pairing mode and pair from the other device.",
-                "Unpair"))
+        if (Question(host, action) is { } question &&
+            !await Context.Dialogs.ConfirmAsync(question.Title, question.Message, action.ToString(), cancellationToken: Context.SessionEnded))
             return;
 
         Log.Info($"[{Context.DeviceName}] {action} {host.Address}");
@@ -109,6 +107,19 @@ public sealed partial class PairedHostsViewModel : FeatureViewModel
             { } r => $"{host.DisplayName}: {ConnectionValues.HostResultText(r.Result)}",
         };
     }
+
+    /// <summary>What to ask before an action. Disconnecting another device is easily undone, so that isn't asked.</summary>
+    private (string Title, string Message)? Question(PairedHostViewModel host, HostAction action) => (action, host.IsThisPc) switch
+    {
+        (HostAction.Unpair, true) => ("Unpair this PC?",
+            $"{Context.DeviceName} will forget this PC and disconnect, and OpenSSC can't reach it any more. To use them together again, " +
+            $"remove {Context.DeviceName} in Windows Bluetooth settings, put it in pairing mode and pair it again."),
+        (HostAction.Unpair, false) => ($"Unpair {host.DisplayName}?",
+            $"{Context.DeviceName} will forget this device. To use them together again, put {Context.DeviceName} in pairing mode and pair from the other device."),
+        (HostAction.Disconnect, true) => ("Disconnect this PC?",
+            $"Sound from this PC stops playing on {Context.DeviceName}, and OpenSSC can't change its settings until it is connected again."),
+        _ => null,
+    };
 
     private async Task PlayHereAsync(PairedHostViewModel host)
     {

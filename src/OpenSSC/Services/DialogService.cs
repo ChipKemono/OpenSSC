@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 
 namespace OpenSSC.Services;
@@ -11,7 +12,7 @@ public sealed class DialogService(Func<Window> showMainWindow) : IDialogService
 {
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
-    public async Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel")
+    public async Task<bool> ConfirmAsync(string title, string message, string confirmText, string cancelText = "Cancel", CancellationToken cancellationToken = default)
     {
         var dialog = new FAContentDialog
         {
@@ -21,10 +22,10 @@ public sealed class DialogService(Func<Window> showMainWindow) : IDialogService
             CloseButtonText = cancelText,
             DefaultButton = FAContentDialogButton.Close,
         };
-        return await ShowAsync(dialog) == FAContentDialogResult.Primary;
+        return await ShowAsync(dialog, cancellationToken) == FAContentDialogResult.Primary;
     }
 
-    public async Task InformAsync(string title, string message)
+    public async Task InformAsync(string title, string message, CancellationToken cancellationToken = default)
     {
         var dialog = new FAContentDialog
         {
@@ -33,10 +34,10 @@ public sealed class DialogService(Func<Window> showMainWindow) : IDialogService
             CloseButtonText = "OK",
             DefaultButton = FAContentDialogButton.Close,
         };
-        await ShowAsync(dialog);
+        await ShowAsync(dialog, cancellationToken);
     }
 
-    public async Task<int?> ChooseAsync(string title, string message, string first, string second, string cancelText = "Cancel")
+    public async Task<int?> ChooseAsync(string title, string message, string first, string second, string cancelText = "Cancel", CancellationToken cancellationToken = default)
     {
         var dialog = new FAContentDialog
         {
@@ -47,7 +48,7 @@ public sealed class DialogService(Func<Window> showMainWindow) : IDialogService
             CloseButtonText = cancelText,
             DefaultButton = FAContentDialogButton.Primary,
         };
-        return await ShowAsync(dialog) switch
+        return await ShowAsync(dialog, cancellationToken) switch
         {
             FAContentDialogResult.Primary => 0,
             FAContentDialogResult.Secondary => 1,
@@ -55,12 +56,16 @@ public sealed class DialogService(Func<Window> showMainWindow) : IDialogService
         };
     }
 
-    private async Task<FAContentDialogResult> ShowAsync(FAContentDialog dialog)
+    private async Task<FAContentDialogResult> ShowAsync(FAContentDialog dialog, CancellationToken cancellationToken)
     {
-        await _oneAtATime.WaitAsync();
+        // First, because an earlier question may still be open in the hidden window: until that one
+        // is answered, this one can't be shown.
+        var window = showMainWindow();
+        try { await _oneAtATime.WaitAsync(cancellationToken); }
+        catch (OperationCanceledException) { return FAContentDialogResult.None; }
         try
         {
-            var window = showMainWindow();
+            using var closing = cancellationToken.Register(() => Dispatcher.UIThread.Post(dialog.Hide));
             return await dialog.ShowAsync(window);
         }
         finally

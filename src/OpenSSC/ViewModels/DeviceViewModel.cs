@@ -150,7 +150,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         FirmwareVersion = session.Identity.FirmwareVersion;
 
         var context = new FeatureContext(session, session.Identity, Endpoint.Model, Name, _services.Dialogs, RaiseNotice,
-            _services.LocalAdapterAddress(), _time);
+            _services.LocalAdapterAddress(), _time, ct);
         var details = new DeviceDetails(session.ProtocolInfo, _connection.Transport?.Description ?? TransportKind.Rfcomm.ToString(), Endpoint.Address);
         foreach (var feature in FeatureCatalog.Create(context, _services.Settings, details)) AddFeature(feature);
         RefreshSections();
@@ -189,7 +189,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
 
         var controls = session.Controls;
         var context = new FeatureContext(NoSoundConnectChannel.Instance, session.Identity, Endpoint.Model, Name, _services.Dialogs, RaiseNotice,
-            _services.LocalAdapterAddress(), _time);
+            _services.LocalAdapterAddress(), _time, ct);
         var details = new DeviceDetails(null, _connection.Transport?.Description, Endpoint.Address)
         {
             ProtocolName = session.ProtocolDescription,
@@ -331,7 +331,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         if (ApplyHeader(m, session.Generation)) return;
         if (m.Table == ControlTable.Table1 && m.Id == AlertNotifyId)
         {
-            _ = AnswerAlertAsync(session, m);
+            AnswerAlertAsync(session, m, _sessionCts?.Token ?? default).LogFailure($"[{Name}] answering a question from the device");
             return;
         }
         foreach (var feature in _features.ToArray()) feature.Receive(m);
@@ -384,19 +384,19 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     /// If the answer is no, the setting that prompted the question is read again, so its control
     /// goes back to what the device kept.
     /// </summary>
-    private async Task AnswerAlertAsync(DeviceSession session, ProtocolMessage m)
+    private async Task AnswerAlertAsync(DeviceSession session, ProtocolMessage m, CancellationToken ct)
     {
         if (!m.HasBytes(3)) return;
         bool gen2 = session.Generation == ProtocolGeneration.Gen2;
         byte kind = m[1], type = m[2];
         byte actionType = m.ByteAt(3) ?? 0x01;
-        Log.Info($"[{Name}] device asks for confirmation: {LogText.Brief(m.Payload)}");
+        Log.Info($"[{Name}] device asks for confirmation: kind 0x{kind:X2}, message 0x{type:X2}, action 0x{actionType:X2}");
         var askedBy = _features.Where(f => f.WroteRecently).ToList();
 
         byte answer;
         if (gen2 && kind == 0x02)
         {
-            int? side = await _services.Dialogs.ChooseAsync(Name, $"{Name} needs you to choose a side to continue.", "Left", "Right");
+            int? side = await _services.Dialogs.ChooseAsync(Name, $"{Name} needs you to choose a side to continue.", "Left", "Right", cancellationToken: ct);
             answer = side switch { 0 => 0x01, 1 => 0x02, _ => AlertValues.Negative };
         }
         else
@@ -405,26 +405,27 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
             if (actionType == AlertValues.ConfirmationOnly)
             {
                 await _services.Dialogs.InformAsync(text?.Title ?? Name,
-                    text?.Message ?? $"{Name} sent a notice OpenSSC doesn't have words for yet (code 0x{type:X2}).");
+                    text?.Message ?? $"{Name} sent a notice that OpenSSC doesn't recognise. The log has its number.", ct);
                 answer = AlertValues.Positive;
             }
             else
             {
                 bool ok = text is null
                     ? await _services.Dialogs.ConfirmAsync(Name,
-                        $"{Name} is asking you to confirm a change. OpenSSC doesn't have words for this question yet (code 0x{type:X2}).",
-                        "Continue", "Not now")
-                    : await _services.Dialogs.ConfirmAsync(text.Title, text.Message, text.ConfirmText, text.CancelText);
+                        $"{Name} is asking you to confirm {(askedBy is [var card] ? $"a change, probably to \"{card.Title}\"" : "a change")}. " +
+                        "OpenSSC doesn't recognise the question. If you aren't sure, choose Not now.",
+                        "Continue", "Not now", ct)
+                    : await _services.Dialogs.ConfirmAsync(text.Title, text.Message, text.ConfirmText, text.CancelText, ct);
                 answer = ok ? AlertValues.Positive : AlertValues.Negative;
             }
         }
-        if (!session.IsOpen) return;
-        await session.SendAsync(ControlTable.Table1, [AlertAnswerId, kind, type, answer]);
+        if (ct.IsCancellationRequested || !session.IsOpen) return; // the question closed by itself
+        await session.SendAsync(ControlTable.Table1, [AlertAnswerId, kind, type, answer], ct);
 
         if (answer == AlertValues.Negative)
             foreach (var feature in askedBy)
                 foreach (var query in feature.InitialQueries())
-                    await session.SendAsync(query.Table, query.Payload);
+                    await session.SendAsync(query.Table, query.Payload, ct);
     }
 
     private void RaiseNotice(DeviceNotice notice) => Notice?.Invoke(this, notice);

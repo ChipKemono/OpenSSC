@@ -39,7 +39,7 @@ public sealed partial class PowerActionsViewModel : FeatureViewModel
     private async Task PowerOffAsync()
     {
         if (!await Context.Dialogs.ConfirmAsync($"Turn off {Context.DeviceName}?",
-                "It disconnects from all your devices. Turn it on again with its power button.", "Turn off"))
+                "It disconnects from all your devices. Turn it on again with its power button.", "Turn off", cancellationToken: Context.SessionEnded))
             return;
         byte[] payload = Context.IsGen2
             ? new SettingAddress(ControlTable.Table1, MessageGroups.Gen2Table1.Power, 0x03).Build(Operation.StatusSet, PowerValues.PowerOffUser)
@@ -51,7 +51,7 @@ public sealed partial class PowerActionsViewModel : FeatureViewModel
     private async Task ResetSettingsAsync()
     {
         if (!await Context.Dialogs.ConfirmAsync($"Reset settings on {Context.DeviceName}?",
-                "Sound, noise control and button settings go back to their defaults. Paired devices are kept.", "Reset settings"))
+                "Sound, noise control and button settings go back to their defaults. Paired devices are kept.", "Reset settings", cancellationToken: Context.SessionEnded))
             return;
         Send(ResetAddress.Table, ResetAddress.Build(Operation.StatusSet, ControlValues.ResetSettingsOnly));
     }
@@ -61,7 +61,7 @@ public sealed partial class PowerActionsViewModel : FeatureViewModel
     {
         if (!await Context.Dialogs.ConfirmAsync($"Factory reset {Context.DeviceName}?",
                 "Every setting and every paired device is erased, including this PC. You'll need to pair it again from Bluetooth settings. This can't be undone.",
-                "Factory reset"))
+                "Factory reset", cancellationToken: Context.SessionEnded))
             return;
         Send(ResetAddress.Table, ResetAddress.Build(Operation.StatusSet, ControlValues.ResetFactory));
     }

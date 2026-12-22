@@ -15,7 +15,8 @@ public sealed class FeatureContext(
     IDialogService dialogs,
     Action<DeviceNotice> raiseNotice,
     string? localAdapterAddress,
-    TimeProvider? time = null)
+    TimeProvider? time = null,
+    CancellationToken sessionEnded = default)
 {
     public IDeviceChannel Channel { get; } = channel;
     public DeviceIdentity Identity { get; } = identity;
@@ -26,6 +27,9 @@ public sealed class FeatureContext(
 
     /// <summary>The clock for delays, such as waiting for a slider to stop moving.</summary>
     public TimeProvider Time { get; } = time ?? TimeProvider.System;
+
+    /// <summary>Cancelled when the device disconnects; closes a question that is still open.</summary>
+    public CancellationToken SessionEnded { get; } = sessionEnded;
 
     public ProtocolGeneration Generation => Channel.Generation;
     public CapabilitySet Capabilities => Channel.Capabilities;
