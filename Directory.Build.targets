@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Packages bring native libraries for every platform, and their debug symbols: half a gigabyte in each
+    output folder. The app only runs on Windows. What is removed here also leaves the .deps.json file.
+  -->
+  <Target Name="KeepWindowsFilesOnly" AfterTargets="ResolvePackageAssets" Condition="'$(TargetPlatformIdentifier)' == 'Windows'">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
+        Condition="!$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)').StartsWith('win')) Or '%(Extension)' == '.pdb'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>
