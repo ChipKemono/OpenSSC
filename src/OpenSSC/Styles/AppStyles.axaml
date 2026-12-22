@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:FluentAvalonia.UI.Controls">
 
   <Styles.Resources>
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
@@ -21,6 +22,17 @@
   </Style>
   <Style Selector="TextBlock.Glyph">
     <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+  </Style>
+
+  <!-- A card without content has a header button that does nothing, and the halves of a slider's track
+       are buttons too. Neither should take the keyboard focus or be offered by a screen reader. -->
+  <Style Selector="c|FASettingsExpander:empty /template/ Expander /template/ ToggleButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+  </Style>
+  <Style Selector="Slider /template/ RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
   </Style>
 
   <!-- Card surface for the device header and grouped content -->
