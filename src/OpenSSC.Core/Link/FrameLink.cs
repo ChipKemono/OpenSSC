@@ -19,6 +19,11 @@ public sealed class FrameLink : IAsyncDisposable
     /// <summary>Music Centre devices can be busy for seconds; their own app tries this often.</summary>
     public const int MaxMusicCentreAttempts = 10;
 
+    /// <summary>After this many frames in a row without any answer, the device is taken to be gone.</summary>
+    public const int UnansweredLimit = 2;
+
+    private static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(10);
+
     private readonly IByteTransport _transport;
     private readonly string _tag;
     private readonly TimeSpan _ackTimeout;
@@ -30,6 +35,8 @@ public sealed class FrameLink : IAsyncDisposable
     private TaskCompletionSource<byte>? _pendingAck;
     private byte _txSequence;
     private Frame? _lastReceived;
+    private int _framesReceived;
+    private int _unanswered;
     private int _started;
     private int _closed;
 
@@ -55,6 +62,9 @@ public sealed class FrameLink : IAsyncDisposable
 
     public bool IsOpen => Volatile.Read(ref _closed) == 0;
 
+    /// <summary>True when the link was closed because the device no longer answered.</summary>
+    public bool HasStoppedAnswering { get; private set; }
+
     /// <summary>True once at least one of our frames has been acknowledged (session state C).</summary>
     public bool IsSynchronised { get; private set; }
 
@@ -68,68 +78,71 @@ public sealed class FrameLink : IAsyncDisposable
     /// <summary>
     /// Sends one frame. For frame types that need it, waits for the acknowledgement and resends up
     /// to <see cref="MaxAttempts"/> (or <see cref="MaxMusicCentreAttempts"/>) times. Returns false if the frame was never acknowledged.
+    /// Cancelling stops the wait, not a frame that is already on its way: the device may have accepted
+    /// it, and the next frame's sequence bit depends on its acknowledgement.
     /// </summary>
     public async Task<bool> SendAsync(byte frameType, byte[] payload, CancellationToken cancellationToken = default)
     {
         if (!IsOpen) return false;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, cancellationToken);
-        var ct = linked.Token;
-
-        if (!FrameType.NeedsAck(frameType))
-        {
-            try
-            {
-                await WriteRawAsync(FrameEncoder.Encode(frameType, _txSequence, payload), ct).ConfigureAwait(false);
-                return true;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                Log.Warn($"[{_tag}] write failed: {ex.Message}");
-                _ = CloseAsync();
-                return false;
-            }
-            catch (OperationCanceledException) { return false; }
-        }
-
         try
         {
-            await _sendGate.WaitAsync(ct).ConfigureAwait(false);
+            if (!FrameType.NeedsAck(frameType))
+            {
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, cancellationToken);
+                await WriteRawAsync(FrameEncoder.Encode(frameType, _txSequence, payload), linked.Token).ConfigureAwait(false);
+                return true;
+            }
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, cancellationToken))
+                await _sendGate.WaitAsync(linked.Token).ConfigureAwait(false);
+            return await SendAcknowledgedAsync(frameType, payload).WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { return false; }
+        catch (Exception ex)
+        {
+            Log.Warn($"[{_tag}] write failed: {ex.Message}");
+            _ = CloseAsync();
+            return false;
+        }
+    }
 
+    /// <summary>Sends a frame until it is acknowledged. Runs while holding the send gate, and lets go of it at the end.</summary>
+    private async Task<bool> SendAcknowledgedAsync(byte frameType, byte[] payload)
+    {
         try
         {
             int attempts = FrameType.PayloadTable(frameType) is FrameType.Generic or FrameType.SpeakerTable1
                 ? MaxMusicCentreAttempts : MaxAttempts;
+            int received = _framesReceived;
             for (int attempt = 1; attempt <= attempts && IsOpen; attempt++)
             {
                 var ack = new TaskCompletionSource<byte>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _pendingAck = ack;
-                Log.Trace($"[{_tag}] TX {FrameTypeName(frameType)} seq={_txSequence} {Convert.ToHexString(payload)}");
-                await WriteRawAsync(FrameEncoder.Encode(frameType, _txSequence, payload), ct).ConfigureAwait(false);
+                if (Log.TraceEnabled) Log.Trace($"[{_tag}] TX {FrameTypeName(frameType)} seq={_txSequence} {Convert.ToHexString(payload)}");
+                await WriteRawAsync(FrameEncoder.Encode(frameType, _txSequence, payload), _cts.Token).ConfigureAwait(false);
 
                 try
                 {
                     // The next new frame carries the sequence bit taken from this acknowledgement.
-                    _txSequence = await ack.Task.WaitAsync(_ackTimeout, _time, ct).ConfigureAwait(false);
+                    _txSequence = await ack.Task.WaitAsync(_ackTimeout, _time, _cts.Token).ConfigureAwait(false);
                     IsSynchronised = true;
+                    _unanswered = 0;
                     return true;
                 }
                 catch (TimeoutException)
                 {
-                    Log.Warn($"[{_tag}] no acknowledgement for {Convert.ToHexString(payload)} (attempt {attempt})");
+                    Log.Warn($"[{_tag}] no acknowledgement for {LogText.Brief(payload)} (attempt {attempt})");
                 }
             }
-            return false;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Log.Error($"[{_tag}] send failed", ex);
-            _ = CloseAsync();
+
+            // One frame can go unanswered: some devices ignore the first after opening. When it happens
+            // again and nothing else has arrived either, the device has gone without closing the channel.
+            _unanswered = received == _framesReceived ? _unanswered + 1 : 1;
+            if (_unanswered >= UnansweredLimit && IsOpen)
+            {
+                Log.Warn($"[{_tag}] the device stopped answering");
+                HasStoppedAnswering = true;
+                _ = CloseAsync();
+            }
             return false;
         }
         finally
@@ -144,7 +157,10 @@ public sealed class FrameLink : IAsyncDisposable
         await _writeGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            await _transport.WriteAsync(bytes, ct).ConfigureAwait(false);
+            var write = _transport.WriteAsync(bytes, ct);
+            // A write that hangs would also hold up our acknowledgements, so it ends the connection.
+            if (write.IsCompleted) await write.ConfigureAwait(false);
+            else await write.AsTask().WaitAsync(WriteTimeout, _time, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -163,7 +179,7 @@ public sealed class FrameLink : IAsyncDisposable
                 if (read <= 0) break; // the device closed the channel
                 // Until a first frame decodes, keep the raw bytes: a device that talks some other way
                 // would otherwise leave no trace.
-                if (_lastReceived is null && !IsSynchronised)
+                if (_lastReceived is null && !IsSynchronised && Log.TraceEnabled)
                     Log.Trace($"[{_tag}] RX bytes {Convert.ToHexString(buffer, 0, read)}");
                 int malformed = _decoder.MalformedFrames;
                 foreach (var frame in _decoder.Feed(buffer.AsSpan(0, read)))
@@ -182,11 +198,12 @@ public sealed class FrameLink : IAsyncDisposable
 
     private async Task HandleFrameAsync(Frame frame)
     {
+        _framesReceived++;
         if (frame.Type == FrameType.Ack)
         {
             // An acknowledgement carrying our own sequence bit belongs to the frame before (a resend
             // was answered twice). Taking it would put every later frame one acknowledgement behind.
-            Log.Trace($"[{_tag}] RX ack seq={frame.Sequence}");
+            if (Log.TraceEnabled) Log.Trace($"[{_tag}] RX ack seq={frame.Sequence}");
             if (frame.Sequence != _txSequence) _pendingAck?.TrySetResult(frame.Sequence);
             return;
         }
@@ -205,10 +222,10 @@ public sealed class FrameLink : IAsyncDisposable
             _lastReceived = frame;
         }
 
-        Log.Trace($"[{_tag}] RX {FrameTypeName(frame.Type)} seq={frame.Sequence} {Convert.ToHexString(frame.Payload)}");
+        if (Log.TraceEnabled) Log.Trace($"[{_tag}] RX {FrameTypeName(frame.Type)} seq={frame.Sequence} {Convert.ToHexString(frame.Payload)}");
         if (frame.Payload.Length == 0) return;
         try { FrameReceived?.Invoke(frame); }
-        catch (Exception ex) { Log.Error($"[{_tag}] handler failed for {frame}", ex); }
+        catch (Exception ex) { Log.Error($"[{_tag}] handler failed for {LogText.Brief(frame.Payload)}", ex); }
     }
 
     public async Task CloseAsync()

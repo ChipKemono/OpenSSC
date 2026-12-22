@@ -59,6 +59,7 @@ public sealed class TandemSession : MusicCentreSession
             await SendAsync(restart, cancellationToken).ConfigureAwait(false);
             introduction = await WaitAsync(_introduction.Task, Options.ReplyTimeout * 2, cancellationToken).ConfigureAwait(false);
         }
+        if (!IsOpen) throw SessionException.Closed(CloseReason);
         if (introduction is null) throw new SessionException("The device did not introduce itself.");
 
         await DescribeAsync(cancellationToken).ConfigureAwait(false);
@@ -92,7 +93,7 @@ public sealed class TandemSession : MusicCentreSession
         if (stepped) await SendAsync([TandemMessage.InitialLink, 0x02], ct).ConfigureAwait(false);       // device details, please
 
         bool complete = await WaitAsync(_described.Task, Options.DescriptionTimeout, ct).ConfigureAwait(false) is not null;
-        if (!IsOpen) throw new SessionException("The device closed the control channel during set-up.");
+        if (!IsOpen) throw SessionException.Closed(CloseReason);
         if (!complete)
         {
             if (_description.IsEmpty) throw new SessionException("The device didn't describe its settings.");

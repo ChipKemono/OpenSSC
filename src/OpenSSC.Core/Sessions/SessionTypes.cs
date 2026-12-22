@@ -82,4 +82,10 @@ public sealed record SessionOptions
 }
 
 /// <summary>Raised when a session cannot reach the operational state.</summary>
-public sealed class SessionException(string message) : Exception(message);
+public sealed class SessionException(string message) : Exception(message)
+{
+    public const string StoppedAnswering = "The device stopped answering.";
+
+    /// <summary>The channel closed during set-up, for <paramref name="reason"/> if the session knows one.</summary>
+    public static SessionException Closed(string? reason) => new(reason ?? "The device closed the settings connection while OpenSSC was reading it.");
+}

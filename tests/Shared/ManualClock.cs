@@ -50,6 +50,18 @@ public sealed class ManualClock : TimeProvider
     }
 
     /// <summary>
+    /// Completes when something starts to wait for this long after this call. Unlike
+    /// <see cref="ArmedAsync"/> it takes no notice of what is already waiting, for steps that wait for
+    /// the same time one after the other. Call it from the point in the script where the step begins.
+    /// </summary>
+    public Task NextArmedAsync(TimeSpan due)
+    {
+        var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate) _waiters.Add((due, source));
+        return source.Task.WaitAsync(Patience);
+    }
+
+    /// <summary>
     /// Completes once no timer is running, and fails if one stays. .NET releases a timer just after
     /// the code that waited for it resumes, so this can't be checked at a single instant.
     /// </summary>

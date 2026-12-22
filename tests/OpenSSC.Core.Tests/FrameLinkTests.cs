@@ -114,19 +114,85 @@ public class FrameLinkTests
     }
 
     [Fact]
-    public async Task Cancelling_StopsWaitingAndFreesTheLink()
+    public async Task Cancelling_StopsTheWaitButKeepsTheOrder()
     {
         _device.Acknowledges = false;
         await using var link = Start();
         using var cancel = new CancellationTokenSource();
-        var sending = link.SendAsync(T1, [1], cancel.Token);
+        var first = link.SendAsync(T1, [1], cancel.Token);
         await _device.NextFrameAsync();
         cancel.Cancel();
-        Assert.False(await sending);
-        await _clock.IdleAsync();
+        Assert.False(await first);
 
-        _device.Acknowledges = true;
-        Assert.True(await link.SendAsync(T1, [2], Ct));
+        // The device may have accepted the first frame, so the second waits for its acknowledgement
+        // and then carries the other sequence bit. Otherwise the device could take it for a resend.
+        var second = link.SendAsync(T1, [2], Ct);
+        _device.Acknowledge(1);
+        await _device.NextFrameAsync();
+        _device.Acknowledge(0);
+        Assert.True(await second);
+        Assert.Equal("0:01 1:02", Show(_device.Frames));
+    }
+
+    [Fact]
+    public async Task CancelledWhileWaitingItsTurn_IsNeverSent()
+    {
+        _device.Acknowledges = false;
+        await using var link = Start();
+        var first = link.SendAsync(T1, [1], Ct);
+        await _device.NextFrameAsync();
+        using var cancel = new CancellationTokenSource();
+        var second = link.SendAsync(T1, [2], cancel.Token);
+        cancel.Cancel();
+        Assert.False(await second);
+        _device.Acknowledge(1);
+        Assert.True(await first);
+        Assert.Equal("0:01", Show(_device.Frames));
+    }
+
+    [Fact]
+    public async Task DeviceThatStopsAnswering_IsLetGoAfterTwoFrames()
+    {
+        await using var link = Start();
+        Assert.True(await link.SendAsync(T1, [1], Ct));
+        _device.Acknowledges = false;
+        for (int frame = 0; frame < FrameLink.UnansweredLimit; frame++)
+        {
+            Assert.True(link.IsOpen);
+            var sending = link.SendAsync(T1, [2], Ct);
+            for (int i = 0; i < FrameLink.MaxAttempts; i++) await _clock.PassAsync(AckTimeout);
+            Assert.False(await sending);
+        }
+        await _device.Disposed.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.True(link.HasStoppedAnswering);
+    }
+
+    [Fact]
+    public async Task DeviceThatOnlyIgnoresSomeFrames_StaysConnected()
+    {
+        _device.Acknowledges = false;
+        await using var link = Start();
+        for (int frame = 0; frame < 4; frame++)
+        {
+            var sending = link.SendAsync(T1, [1], Ct);
+            await _clock.PassAsync(AckTimeout);
+            _device.Send(T1, 0x69, (byte)frame); // it still talks to us
+            await Eventually.TrueAsync(() => _device.Acknowledgements.Count == frame + 1);
+            for (int i = 1; i < FrameLink.MaxAttempts; i++) await _clock.PassAsync(AckTimeout);
+            Assert.False(await sending);
+        }
+        Assert.True(link.IsOpen);
+    }
+
+    [Fact]
+    public async Task WriteThatHangs_ClosesTheLink()
+    {
+        _device.WriteGate = new TaskCompletionSource().Task;
+        await using var link = Start();
+        var sending = link.SendAsync(T1, [1], Ct);
+        await _clock.PassAsync(TimeSpan.FromSeconds(10));
+        Assert.False(await sending);
+        await _device.Disposed.WaitAsync(TimeSpan.FromSeconds(5), Ct);
     }
 
     [Fact]

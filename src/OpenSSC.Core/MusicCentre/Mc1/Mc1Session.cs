@@ -48,6 +48,7 @@ public sealed class Mc1Session : MusicCentreSession
         byte[]? protocol = null;
         for (int attempt = 0; attempt < 2 && protocol is null && IsOpen; attempt++)
             protocol = await QueryAsync(Mc1Message.ProtocolQuery, 0x00, ct).ConfigureAwait(false);
+        if (!IsOpen) throw SessionException.Closed(CloseReason);
         if (protocol is null) throw new SessionException("The device did not answer the protocol query.");
         _version = Read(protocol, p => new PayloadCursor(p, 2).UInt32(), 0u);
 
@@ -186,6 +187,7 @@ public sealed class Mc1Session : MusicCentreSession
 
         foreach (var setting in tree)
         {
+            if (!IsOpen) break;
             _settings[setting.Id] = setting;
             var (high, low) = Split(setting.Id);
             var status = await RequestAsync([Mc1Message.SettingsStatusQuery, setting.Function, high, low],

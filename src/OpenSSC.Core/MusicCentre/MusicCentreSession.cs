@@ -78,7 +78,7 @@ public abstract class MusicCentreSession : IDeviceSession
         State = SessionState.BearerOpen;
         _link.Start();
         await HandshakeAsync(cancellationToken).ConfigureAwait(false);
-        if (!IsOpen) throw new SessionException("The device closed the control channel during set-up.");
+        if (!IsOpen) throw SessionException.Closed(CloseReason);
         State = SessionState.Operational;
         Log.Info($"[{Tag}] {ProtocolDescription}; model \"{Identity.ModelName}\", firmware \"{Identity.FirmwareVersion}\", {Controls.Count} controls: " +
                  string.Join(", ", Controls.Select(c => $"{c.Group}/{c.Title} ({c.Kind})")));
@@ -213,7 +213,7 @@ public abstract class MusicCentreSession : IDeviceSession
     /// <summary>What reading past the end of a message throws: from an index, a span or a <see cref="PayloadCursor"/>.</summary>
     private static bool IsTooShort(Exception ex) => ex is IndexOutOfRangeException or ArgumentOutOfRangeException or MalformedMessageException;
 
-    private void LogTooShort(byte[] payload) => Log.Warn($"[{Tag}] message too short: {Convert.ToHexString(payload)}");
+    private void LogTooShort(byte[] payload) => Log.Warn($"[{Tag}] message too short: {LogText.Brief(payload)}");
 
     private void OnFrame(Frame frame)
     {
@@ -235,7 +235,11 @@ public abstract class MusicCentreSession : IDeviceSession
             if (pending.IsReply(frame.Payload)) pending.Reply.TrySetResult(frame.Payload);
     }
 
-    public string? CloseReason { get; protected set; }
+    public string? CloseReason
+    {
+        get => field ?? (_link.HasStoppedAnswering ? SessionException.StoppedAnswering : null);
+        protected set;
+    }
 
     public Task CloseAsync() => _link.CloseAsync();
 

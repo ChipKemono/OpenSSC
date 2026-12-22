@@ -16,15 +16,12 @@ public readonly record struct Capability(ControlTable Table, byte Id, byte? Deta
 public sealed class CapabilitySet
 {
     private readonly HashSet<(ControlTable, byte)> _ids;
-    private readonly bool _isTable2Known;
 
-    /// <param name="isTable2Known">False when the device has a second list but didn't send it.</param>
-    public CapabilitySet(IEnumerable<Capability> capabilities, bool isKnown, bool isTable2Known = true)
+    public CapabilitySet(IEnumerable<Capability> capabilities, bool isKnown)
     {
         All = capabilities.ToArray();
         _ids = All.Select(c => (c.Table, c.Id)).ToHashSet();
         IsKnown = isKnown;
-        _isTable2Known = isTable2Known;
     }
 
     /// <summary>Used before a session has reported anything, or when the device never answered.</summary>
@@ -35,9 +32,6 @@ public sealed class CapabilitySet
     /// they query, and appear only if the device answers.
     /// </summary>
     public bool IsKnown { get; }
-
-    /// <summary><see cref="IsKnown"/>, for the features of one table. The lists of the two tables are sent separately.</summary>
-    public bool IsKnownFor(ControlTable table) => IsKnown && (table != ControlTable.Table2 || _isTable2Known);
 
     public IReadOnlyList<Capability> All { get; }
 

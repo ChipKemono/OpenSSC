@@ -16,8 +16,6 @@ namespace OpenSSC.Core.Sessions;
 /// </summary>
 public sealed class DeviceSession : IDeviceChannel, IDeviceSession
 {
-    private const string ClosedDuringSetUp = "The device closed the control channel during set-up.";
-
     private readonly FrameLink _link;
     private readonly SessionOptions _options;
     private readonly List<PendingRequest> _pending = [];
@@ -45,6 +43,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
     public CapabilitySet Capabilities { get; private set; } = CapabilitySet.Unknown;
     public DeviceIdentity Identity { get; private set; } = DeviceIdentity.Empty;
     public bool IsOpen => _link.IsOpen;
+    public string? CloseReason => _link.HasStoppedAnswering ? SessionException.StoppedAnswering : null;
 
     /// <summary>Every control message from the device, including replies to handshake queries.</summary>
     public event Action<ProtocolMessage>? MessageReceived;
@@ -77,7 +76,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
 
         // D → E: capability lists. Table 2 has its own list on generation 2 only.
         var capabilities = new List<Capability>();
-        bool known = false, table2Known = true;
+        bool known = false;
         var table1 = await RequestCapabilitiesAsync(ControlTable.Table1, cancellationToken).ConfigureAwait(false);
         if (table1 is not null)
         {
@@ -86,12 +85,13 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         }
         if (Generation == ProtocolGeneration.Gen2 && ProtocolInfo.Table2Available)
         {
-            var table2 = await RequestCapabilitiesAsync(ControlTable.Table2, cancellationToken).ConfigureAwait(false);
-            table2Known = table2 is not null;
+            // Without this list, every feature in it stays hidden until the next connection, so ask again if need be.
+            var table2 = await RequestCapabilitiesAsync(ControlTable.Table2, cancellationToken).ConfigureAwait(false)
+                ?? await RequestCapabilitiesAsync(ControlTable.Table2, cancellationToken).ConfigureAwait(false);
             if (table2 is not null) capabilities.AddRange(table2);
-            else Log.Warn($"[{Tag}] no capability list for table 2; its features will be probed");
+            else Log.Warn($"[{Tag}] no capability list for table 2; its features stay hidden");
         }
-        Capabilities = new CapabilitySet(capabilities, known, table2Known);
+        Capabilities = new CapabilitySet(capabilities, known);
         State = SessionState.CapabilitiesKnown;
         Log.Info(known
             ? $"[{Tag}] capabilities: {string.Join(" ", capabilities.Select(c => $"{(c.Table == ControlTable.Table1 ? "" : "T2:")}{c.Id:X2}"))}"
@@ -105,7 +105,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         Identity = new DeviceIdentity(model, firmware, series?.ByteAt(2), series?.ByteAt(3));
         Log.Info($"[{Tag}] model \"{model}\", firmware \"{firmware}\"");
 
-        if (!IsOpen) throw new SessionException(ClosedDuringSetUp);
+        if (!IsOpen) throw SessionException.Closed(CloseReason);
         State = SessionState.Operational;
     }
 
@@ -115,7 +115,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
     {
         var reply = await RequestAsync(table, payload, isReply, timeout, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return reply is null && !IsOpen ? throw new SessionException(ClosedDuringSetUp) : reply;
+        return reply is null && !IsOpen ? throw SessionException.Closed(CloseReason) : reply;
     }
 
     private async Task<IReadOnlyList<Capability>?> RequestCapabilitiesAsync(ControlTable table, CancellationToken ct)

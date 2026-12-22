@@ -106,16 +106,24 @@ public class DeviceSessionTests
     }
 
     [Fact]
-    public async Task NoCapabilityListForTable2_LeavesItsFeaturesToProbing()
+    public async Task CapabilityListForTable2_IsAskedForAgainWhenItDoesNotCome()
     {
-        Answer([.. Gen2.Where(a => a.Item1 != "0E:0600")]);
+        Answer(Gen2);
+        var answer = _device.Script!;
+        var ignored = new TaskCompletionSource<Task>();
+        _device.Script = (device, frame) =>
+        {
+            if (frame.Type == FrameType.ControlTable2 && ignored.TrySetResult(_clock.NextArmedAsync(Reply))) return;
+            answer(device, frame);
+        };
         await using var session = Session();
         var ready = session.InitializeAsync(Ct);
         await _clock.PassAsync(Settle);
-        await _clock.PassAsync(Reply);
+        await (await ignored.Task);
+        _clock.Advance(Reply);
         await ready;
-        Assert.True(session.Capabilities.IsKnownFor(ControlTable.Table1));
-        Assert.False(session.Capabilities.IsKnownFor(ControlTable.Table2));
+        Assert.StartsWith("0C:0000 0C:0600 0E:0600 0E:0600 0C:0401", Asked);
+        Assert.True(session.Capabilities.Has(ControlTable.Table2, 0xFC));
     }
 
     [Fact]
