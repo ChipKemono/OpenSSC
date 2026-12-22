@@ -25,8 +25,8 @@ public sealed class RfcommTransport : IByteTransport
 
     /// <summary>
     /// Finds the Sony control service in the device's SDP records (Sound Connect or Music Centre,
-    /// either UUID spelling) and opens a socket to it. Cached records are tried first so a device that is
-    /// switched off is never paged just to look at them.
+    /// either UUID spelling) and opens a socket to it. Tries the records Windows has cached first, and
+    /// asks the device for them only when the service isn't there.
     /// </summary>
     public static async Task<OpenedTransport> ConnectAsync(BluetoothDevice device, CancellationToken ct)
     {
@@ -34,18 +34,7 @@ public sealed class RfcommTransport : IByteTransport
                                     ?? await FindServiceAsync(device, BluetoothCacheMode.Uncached, ct)
                                     ?? throw new ControlServiceNotFoundException($"{device.Name} doesn't offer the Sony settings service over Bluetooth Classic.");
 
-        var socket = new StreamSocket();
-        try
-        {
-            await socket.ConnectAsync(service.ConnectionHostName, service.ConnectionServiceName,
-                SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication).AsTask(ct);
-        }
-        catch
-        {
-            socket.Dispose();
-            throw;
-        }
-
+        var socket = await OpenSocketAsync(service, ct);
         Log.Info($"[{device.Name}] RFCOMM open ({kind})");
         return new OpenedTransport(new RfcommTransport(socket), TransportKind.Rfcomm, kind.Generation, "Bluetooth Classic (RFCOMM)")
         {
@@ -58,18 +47,23 @@ public sealed class RfcommTransport : IByteTransport
     {
         var result = await device.GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(uuid), BluetoothCacheMode.Uncached).AsTask(ct);
         if (result.Services.Count == 0) throw new ControlServiceNotFoundException($"{device.Name} has no service {uuid}.");
+        return new RfcommTransport(await OpenSocketAsync(result.Services[0], ct));
+    }
+
+    private static async Task<StreamSocket> OpenSocketAsync(RfcommDeviceService service, CancellationToken ct)
+    {
         var socket = new StreamSocket();
         try
         {
-            await socket.ConnectAsync(result.Services[0].ConnectionHostName, result.Services[0].ConnectionServiceName,
+            await socket.ConnectAsync(service.ConnectionHostName, service.ConnectionServiceName,
                 SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication).AsTask(ct);
+            return socket;
         }
         catch
         {
             socket.Dispose();
             throw;
         }
-        return new RfcommTransport(socket);
     }
 
     /// <summary>Returns the control service in the cached SDP records, if any.</summary>
@@ -89,12 +83,21 @@ public sealed class RfcommTransport : IByteTransport
     private static async Task<(RfcommDeviceService Service, ControlServiceIds.RfcommService Kind)?> FindServiceAsync(
         BluetoothDevice device, BluetoothCacheMode mode, CancellationToken ct)
     {
+        BluetoothError? error = null;
+        bool anyAnswer = false;
         foreach (var kind in ControlServiceIds.RfcommServices)
         {
             var result = await device.GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(kind.Uuid), mode).AsTask(ct);
             if (result.Error == BluetoothError.Success && result.Services.Count > 0)
                 return (result.Services[0], kind);
+            if (result.Error == BluetoothError.Success) anyAnswer = true;
+            else error = result.Error;
         }
+
+        // Not being able to ask is different from there being no service: it can pass.
+        if (error is not null) Log.Warn($"[{device.Name}] SDP lookup ({mode}): {error}");
+        if (error is not null && !anyAnswer && mode == BluetoothCacheMode.Uncached)
+            throw new ControlChannelException("Windows couldn't read the device's list of Bluetooth services.");
         return null;
     }
 
@@ -120,6 +123,3 @@ public sealed class RfcommTransport : IByteTransport
         return ValueTask.CompletedTask;
     }
 }
-
-/// <summary>The device has no Sony control service in its SDP records, so RFCOMM can't be used at all.</summary>
-public sealed class ControlServiceNotFoundException(string message) : Exception(message);

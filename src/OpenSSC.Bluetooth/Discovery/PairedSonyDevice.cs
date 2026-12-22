@@ -21,11 +21,14 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
     /// </summary>
     private static readonly TimeSpan IncomingWait = TimeSpan.FromSeconds(6);
 
+    private static readonly TimeSpan IncomingPoll = TimeSpan.FromMilliseconds(250);
+
     private readonly object _gate = new();
     private readonly MusicCentreListener? _listener;
     private BluetoothDevice? _classic;
     private BluetoothLEDevice? _le;
     private string _name;
+    private bool _wasConnected;
 
     internal PairedSonyDevice(string id, string name, ulong address, ControlServiceIds.RfcommService? rfcommService,
         MusicCentreListener? listener = null)
@@ -42,8 +45,7 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
         if (!isSoundConnect && listener is not null)
         {
             _listener = listener;
-            // Looks like a connection change, so a connection that is waiting to retry does so now.
-            listener.Accept(address, () => ConnectionChanged?.Invoke(this, EventArgs.Empty));
+            listener.Accept(address, () => ChannelOffered?.Invoke(this, EventArgs.Empty));
         }
     }
 
@@ -66,6 +68,7 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
         (_classic is null && _le?.ConnectionStatus == BluetoothConnectionStatus.Connected);
 
     public event EventHandler? ConnectionChanged;
+    public event EventHandler? ChannelOffered;
     public event EventHandler? NameChanged;
 
     internal void AttachClassic(BluetoothDevice device)
@@ -76,18 +79,21 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
             _classic = device;
         }
         device.ConnectionStatusChanged += OnConnectionStatusChanged;
+        lock (_gate) _wasConnected = IsConnected;
         device.NameChanged += OnNameChanged;
     }
 
     internal void AttachLe(BluetoothLEDevice device)
     {
+        DetachLe();
         lock (_gate)
         {
-            _le?.Dispose();
             _le = device;
             LeDeviceId = device.DeviceId;
         }
         device.ConnectionStatusChanged += OnConnectionStatusChanged;
+        lock (_gate)
+            if (_classic is null) _wasConnected = IsConnected;
     }
 
     internal void DetachLe()
@@ -111,48 +117,76 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
     {
         if (_listener?.Take(BluetoothAddress) is { } opened) return opened;
 
-        ControlServiceNotFoundException? noRfcommService = null;
-        if (_classic is { } classic)
-        {
-            try
-            {
-                return await RfcommTransport.ConnectAsync(classic, cancellationToken);
-            }
-            catch (ControlServiceNotFoundException ex)
-            {
-                noRfcommService = ex;
-                Log.Info($"[{Name}] {ex.Message} Trying Bluetooth LE.");
-            }
-        }
+        if (_classic is not { } classic) return await OpenGattAsync(cancellationToken);
 
-        // The Sony GATT service lives on the LE counterpart, or on the same address for dual-mode devices.
-        ulong leAddress = _le?.BluetoothAddress ?? BluetoothAddress;
+        ControlServiceNotFoundException noRfcommService;
         try
         {
-            return await GattTransport.ConnectAsync(leAddress, cancellationToken);
+            return await RfcommTransport.ConnectAsync(classic, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException && noRfcommService is not null)
+        catch (ControlServiceNotFoundException ex)
         {
-            Log.Info($"[{Name}] GATT unavailable: {ex.Message}");
-            return await WaitForIncomingAsync(cancellationToken) ?? throw noRfcommService;
+            noRfcommService = ex;
+            Log.Info($"[{Name}] {ex.Message} Trying Bluetooth LE.");
+        }
+
+        using var gattCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var gatt = OpenGattAsync(gattCts.Token);
+        if (await WaitForIncomingAsync(gatt, cancellationToken) is { } incoming)
+        {
+            await gattCts.CancelAsync();
+            CloseUnused(gatt);
+            return incoming;
+        }
+        try
+        {
+            return await gatt;
+        }
+        catch (ControlServiceNotFoundException ex)
+        {
+            Log.Info($"[{Name}] {ex.Message}");
+            throw noRfcommService;
         }
     }
 
-    private async Task<OpenedTransport?> WaitForIncomingAsync(CancellationToken ct)
+    /// <summary>The Sony GATT service lives on the LE counterpart, or on the same address for dual-mode devices.</summary>
+    private Task<OpenedTransport> OpenGattAsync(CancellationToken ct) =>
+        GattTransport.ConnectAsync(_le?.BluetoothAddress ?? BluetoothAddress, ct);
+
+    /// <summary>
+    /// Waits for the device to open a channel itself: while the GATT service is being tried, and for a
+    /// while after that has failed. Null when it doesn't, or when the GATT service opened first.
+    /// </summary>
+    private async Task<OpenedTransport?> WaitForIncomingAsync(Task<OpenedTransport> gatt, CancellationToken ct)
     {
         if (_listener is null) return null;
-        Log.Info($"[{Name}] waiting for the device to open a Music Centre channel");
-        for (var waited = TimeSpan.Zero; waited < IncomingWait; waited += TimeSpan.FromMilliseconds(250))
+        for (var waited = TimeSpan.Zero; waited < IncomingWait && !gatt.IsCompletedSuccessfully;)
         {
             if (_listener.Take(BluetoothAddress) is { } opened) return opened;
-            await Task.Delay(250, ct);
+            if (gatt.IsCompleted)
+            {
+                if (waited == TimeSpan.Zero) Log.Info($"[{Name}] waiting for the device to open a Music Centre channel");
+                waited += IncomingPoll;
+            }
+            await Task.Delay(IncomingPoll, ct);
         }
         return null;
     }
 
+    private static void CloseUnused(Task<OpenedTransport> attempt) => attempt.ContinueWith(
+        async a => { if (a.IsCompletedSuccessfully) await a.Result.Transport.DisposeAsync(); else _ = a.Exception; },
+        CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap().LogFailure("Closing an unused LE channel");
+
     private void OnConnectionStatusChanged(object? sender, object args)
     {
-        if (!IsConnected) _listener?.Drop(BluetoothAddress);
+        bool connected = IsConnected;
+        if (!connected) _listener?.Drop(BluetoothAddress);
+        // The LE counterpart reports here too, although it doesn't decide whether the device is connected.
+        lock (_gate)
+        {
+            if (connected == _wasConnected) return;
+            _wasConnected = connected;
+        }
         ConnectionChanged?.Invoke(this, EventArgs.Empty);
     }
 

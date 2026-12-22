@@ -102,10 +102,13 @@ public sealed class ScriptedTransport : IByteTransport
         }
     }
 
-    public ValueTask DisposeAsync()
+    /// <summary>Holds up closing the channel until it completes.</summary>
+    public Task? CloseGate { get; set; }
+
+    public async ValueTask DisposeAsync()
     {
         _toHost.Writer.TryComplete();
+        if (CloseGate is { } gate) await gate.ConfigureAwait(false);
         _disposed.TrySetResult();
-        return ValueTask.CompletedTask;
     }
 }

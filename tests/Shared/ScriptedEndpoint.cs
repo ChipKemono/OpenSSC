@@ -25,6 +25,7 @@ public sealed class ScriptedEndpoint(string name = "WH-1000XM5", bool connected 
     public bool IsConnected => _isConnected;
 
     public event EventHandler? ConnectionChanged;
+    public event EventHandler? ChannelOffered;
     public event EventHandler? NameChanged { add { } remove { } }
 
     public void SetConnected(bool connected)
@@ -32,6 +33,9 @@ public sealed class ScriptedEndpoint(string name = "WH-1000XM5", bool connected 
         _isConnected = connected;
         ConnectionChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>The device opens a control channel itself.</summary>
+    public void OfferChannel() => ChannelOffered?.Invoke(this, EventArgs.Empty);
 
     public Task<OpenedTransport> OpenControlTransportAsync(CancellationToken cancellationToken) =>
         Open(Interlocked.Increment(ref _opens), cancellationToken);

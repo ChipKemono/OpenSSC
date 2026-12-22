@@ -28,6 +28,7 @@ public sealed class SimulatedEndpoint : IDeviceEndpoint
     public bool IsConnected => _isConnected;
 
     public event EventHandler? ConnectionChanged;
+    public event EventHandler? ChannelOffered { add { } remove { } }
     public event EventHandler? NameChanged { add { } remove { } }
 
     /// <summary>Simulates the device connecting to or disconnecting from this PC.</summary>

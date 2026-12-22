@@ -28,10 +28,19 @@ public interface IDeviceEndpoint
     /// <summary>Raised on any thread when <see cref="IsConnected"/> changes.</summary>
     event EventHandler? ConnectionChanged;
 
+    /// <summary>
+    /// Raised on any thread when the device has opened a control channel itself.
+    /// <see cref="OpenControlTransportAsync"/> then returns that one.
+    /// </summary>
+    event EventHandler? ChannelOffered;
+
     /// <summary>Raised on any thread when <see cref="Name"/> changes.</summary>
     event EventHandler? NameChanged;
 
-    /// <summary>Opens the control channel (RFCOMM or GATT). Throws if the device refuses.</summary>
+    /// <summary>
+    /// Opens the control channel (RFCOMM or GATT). Throws if the device refuses, and
+    /// <see cref="ControlServiceNotFoundException"/> if it has none.
+    /// </summary>
     Task<OpenedTransport> OpenControlTransportAsync(CancellationToken cancellationToken);
 }
 

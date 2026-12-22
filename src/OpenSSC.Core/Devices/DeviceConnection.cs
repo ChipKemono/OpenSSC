@@ -33,6 +33,12 @@ public sealed record DeviceConnectionOptions
     public TimeSpan[] ReconnectDelays { get; init; } =
         [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)];
 
+    /// <summary>
+    /// How long a session has to last for the back-off to start afresh. When another app keeps taking
+    /// the channel, sessions are short, and OpenSSC should give way rather than take it back each time.
+    /// </summary>
+    public TimeSpan StableAfter { get; init; } = TimeSpan.FromSeconds(60);
+
     public TimeSpan OpenTimeout { get; init; } = TimeSpan.FromSeconds(20);
 
     public SessionOptions Session { get; init; } = new();
@@ -58,6 +64,7 @@ public sealed class DeviceConnection : IAsyncDisposable
     private CancellationTokenSource? _reconnectCts;
     private int _generation;
     private int _reconnectAttempt;
+    private long _connectedAt;
     private bool _disposed;
 
     public DeviceConnection(IDeviceEndpoint endpoint, DeviceConnectionOptions? options = null)
@@ -67,6 +74,7 @@ public sealed class DeviceConnection : IAsyncDisposable
         _time = _options.Session.Time;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
         endpoint.ConnectionChanged += OnEndpointConnectionChanged;
+        endpoint.ChannelOffered += OnChannelOffered;
     }
 
     public IDeviceEndpoint Endpoint { get; }
@@ -78,6 +86,9 @@ public sealed class DeviceConnection : IAsyncDisposable
     /// <summary>Raised with the previous and the new state.</summary>
     public event Action<ConnectionState, ConnectionState>? StateChanged;
 
+    /// <summary>Raised when the control channel opens, before the session is set up.</summary>
+    public event Action<OpenedTransport>? ChannelOpened;
+
     /// <summary>Raised when a session becomes operational; features are built from it.</summary>
     public event Action<IDeviceSession>? SessionReady;
 
@@ -87,7 +98,18 @@ public sealed class DeviceConnection : IAsyncDisposable
     /// <summary>Connects now if the device is already connected over Bluetooth.</summary>
     public void Start()
     {
-        if (Endpoint.IsConnected) _ = ConnectAsync();
+        if (Endpoint.IsConnected) ConnectInBackground();
+    }
+
+    private async void ConnectInBackground()
+    {
+        try { await ConnectAsync(); }
+        catch (Exception ex)
+        {
+            // Not expected. Without this the page would stay at "Connecting" for good.
+            Log.Error($"[{Endpoint.Name}] connecting failed", ex);
+            if (State == ConnectionState.Connecting) Fail("Something went wrong in OpenSSC while connecting. The log has the details.");
+        }
     }
 
     public async Task ConnectAsync()
@@ -98,7 +120,7 @@ public sealed class DeviceConnection : IAsyncDisposable
         ErrorMessage = null;
         SetState(ConnectionState.Connecting);
 
-        _attemptCts?.Dispose();
+        CancelAttempt();
         _attemptCts = new CancellationTokenSource();
         var ct = _attemptCts.Token;
 
@@ -127,7 +149,8 @@ public sealed class DeviceConnection : IAsyncDisposable
             catch (Exception ex)
             {
                 lastError = ex;
-                Log.Warn($"[{Endpoint.Name}] control channel attempt failed: {ex.Message}");
+                Log.Warn($"[{Endpoint.Name}] control channel attempt failed: {ex.GetType().Name} 0x{ex.HResult:X8}: {ex.Message}"
+                    + (ex.InnerException is { } cause ? $" ({cause.GetType().Name} 0x{cause.HResult:X8}: {cause.Message})" : ""));
             }
         }
 
@@ -138,7 +161,7 @@ public sealed class DeviceConnection : IAsyncDisposable
         }
         if (opened is null)
         {
-            Fail(lastError?.Message ?? "Could not open the settings channel.");
+            Fail(DescribeForUser(lastError), retry: lastError is not ControlServiceNotFoundException);
             return;
         }
 
@@ -146,6 +169,7 @@ public sealed class DeviceConnection : IAsyncDisposable
         session.Closed += () => Post(() => OnSessionClosed(session));
         Session = session;
         Transport = opened;
+        ChannelOpened?.Invoke(opened);
 
         try
         {
@@ -162,7 +186,7 @@ public sealed class DeviceConnection : IAsyncDisposable
         }
 
         if (!ReferenceEquals(Session, session) || generation != _generation) return;
-        _reconnectAttempt = 0;
+        _connectedAt = _time.GetTimestamp();
         SetState(ConnectionState.Connected);
         SessionReady?.Invoke(session);
     }
@@ -190,11 +214,13 @@ public sealed class DeviceConnection : IAsyncDisposable
     {
         _generation++;
         CancelReconnect();
-        _attemptCts?.Cancel();
+        CancelAttempt();
+        _reconnectAttempt = 0;
         var session = Session;
         Session = null;
-        if (session is not null) await session.CloseAsync();
+        // Before waiting for the channel to close, so a device that comes back meanwhile isn't missed.
         SetState(ConnectionState.Disconnected);
+        if (session is not null) await session.CloseAsync();
     }
 
     /// <summary>User-initiated retry: resets the back-off.</summary>
@@ -210,10 +236,12 @@ public sealed class DeviceConnection : IAsyncDisposable
         if (!ReferenceEquals(Session, session)) return;
         Session = null;
         if (State is not (ConnectionState.Connected or ConnectionState.Connecting)) return;
+        CancelAttempt(); // the set-up may still be waiting for a reply
+        if (State == ConnectionState.Connected && _time.GetElapsedTime(_connectedAt) >= _options.StableAfter) _reconnectAttempt = 0;
 
         if (Endpoint.IsConnected)
         {
-            ErrorMessage = session.CloseReason ?? "The device closed the settings connection. This usually means another app, such as Sony Sound Connect or Music Center on a phone, is using it. Reconnecting automatically.";
+            ErrorMessage = session.CloseReason ?? "The device closed the settings connection. This usually means another app, such as Sony Sound Connect or Music Center on a phone, is using it. OpenSSC keeps trying.";
             SetState(ConnectionState.Failed);
             ScheduleReconnect();
         }
@@ -223,12 +251,20 @@ public sealed class DeviceConnection : IAsyncDisposable
         }
     }
 
-    private void Fail(string message)
+    private void Fail(string message, bool retry = true)
     {
-        ErrorMessage = $"{message} Retrying automatically.";
+        ErrorMessage = $"{message} {(retry ? "OpenSSC keeps trying." : "OpenSSC tries again when the device reconnects.")}";
         SetState(ConnectionState.Failed);
-        ScheduleReconnect();
+        if (retry) ScheduleReconnect();
     }
+
+    /// <summary>What to tell the user about a channel that didn't open. The details are in the log.</summary>
+    private static string DescribeForUser(Exception? error) => error switch
+    {
+        ControlChannelException => error.Message,
+        OperationCanceledException => "The device took too long to answer.",
+        _ => "The settings connection couldn't be opened. Another app, such as Sony Sound Connect or Music Center on a phone, may be using it.",
+    };
 
     private void ScheduleReconnect()
     {
@@ -239,14 +275,14 @@ public sealed class DeviceConnection : IAsyncDisposable
         _reconnectAttempt++;
         Log.Info($"[{Endpoint.Name}] reconnecting in {delay.TotalSeconds:0}s");
         _reconnectCts = new CancellationTokenSource();
-        _ = ReconnectLaterAsync(delay, _reconnectCts.Token);
+        ReconnectLater(delay, _reconnectCts.Token);
     }
 
-    private async Task ReconnectLaterAsync(TimeSpan delay, CancellationToken ct)
+    private async void ReconnectLater(TimeSpan delay, CancellationToken ct)
     {
         try { await Task.Delay(delay, _time, ct); }
         catch (OperationCanceledException) { return; }
-        if (State == ConnectionState.Failed && Endpoint.IsConnected) await ConnectAsync();
+        if (State == ConnectionState.Failed && Endpoint.IsConnected) ConnectInBackground();
     }
 
     private void CancelReconnect()
@@ -256,17 +292,30 @@ public sealed class DeviceConnection : IAsyncDisposable
         _reconnectCts = null;
     }
 
+    private void CancelAttempt()
+    {
+        _attemptCts?.Cancel();
+        _attemptCts?.Dispose();
+        _attemptCts = null;
+    }
+
+    private void OnChannelOffered(object? sender, EventArgs e) => Post(() =>
+    {
+        // While connecting, the endpoint picks the channel up by itself.
+        if (!_disposed && Endpoint.IsConnected && (State is ConnectionState.Disconnected or ConnectionState.Failed)) ConnectInBackground();
+    });
+
     private void OnEndpointConnectionChanged(object? sender, EventArgs e) => Post(() =>
     {
         if (_disposed) return;
         Log.Info($"[{Endpoint.Name}] Bluetooth {(Endpoint.IsConnected ? "connected" : "disconnected")}");
         if (Endpoint.IsConnected)
         {
-            if (State is ConnectionState.Disconnected or ConnectionState.Failed) _ = ConnectAsync();
+            if (State is ConnectionState.Disconnected or ConnectionState.Failed) ConnectInBackground();
         }
         else
         {
-            _ = DisconnectAsync();
+            DisconnectAsync().LogFailure($"[{Endpoint.Name}] closing the channel");
         }
     });
 
@@ -285,6 +334,7 @@ public sealed class DeviceConnection : IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         Endpoint.ConnectionChanged -= OnEndpointConnectionChanged;
+        Endpoint.ChannelOffered -= OnChannelOffered;
         await DisconnectAsync();
     }
 }

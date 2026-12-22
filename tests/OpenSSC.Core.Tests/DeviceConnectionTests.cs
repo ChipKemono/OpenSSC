@@ -158,6 +158,128 @@ public class DeviceConnectionTests
     });
 
     [Fact]
+    public Task ChannelTakenEachTime_BacksOff() => OnUiThread(async connection =>
+    {
+        ScriptedTransport? channel = null;
+        _endpoint.Open = (_, _) => ScriptedEndpoint.Opened(channel = Healthy());
+        connection.Start();
+        foreach (double pause in new[] { 3, 10, 30, 60, 60 })
+        {
+            await ConnectedAsync(connection);
+            channel!.Close(); // another app takes over
+            await _clock.PassAsync(Seconds(pause));
+        }
+    });
+
+    [Fact]
+    public Task SessionThatLasted_StartsTheBackOffAfresh() => OnUiThread(async connection =>
+    {
+        ScriptedTransport? channel = null;
+        _endpoint.Open = (_, _) => ScriptedEndpoint.Opened(channel = Healthy());
+        connection.Start();
+        foreach (double pause in new[] { 3, 10 })
+        {
+            await ConnectedAsync(connection);
+            channel!.Close();
+            await _clock.PassAsync(Seconds(pause));
+        }
+        await ConnectedAsync(connection);
+        _clock.Advance(Seconds(60));
+        channel!.Close();
+        await _clock.ArmedAsync(Seconds(3));
+    });
+
+    [Fact]
+    public Task Reconnecting_StartsTheBackOffAfresh() => OnUiThread(async connection =>
+    {
+        ScriptedTransport? channel = null;
+        _endpoint.Open = (_, _) => ScriptedEndpoint.Opened(channel = Healthy());
+        connection.Start();
+        await ConnectedAsync(connection);
+        channel!.Close();
+        await _clock.ArmedAsync(Seconds(3));
+        _endpoint.SetConnected(false);
+        await Eventually.TrueAsync(() => connection.State == ConnectionState.Disconnected, "disconnected");
+        _endpoint.SetConnected(true);
+        await ConnectedAsync(connection);
+        channel.Close();
+        await _clock.ArmedAsync(Seconds(3));
+    });
+
+    [Fact]
+    public Task DeviceWithoutAService_IsLeftAloneUntilItReconnects() => OnUiThread(async connection =>
+    {
+        _endpoint.Open = (_, _) => throw new ControlServiceNotFoundException("WH-1000XM5 has no settings service.");
+        connection.Start();
+        foreach (double delay in new[] { 0.8, 2, 2, 2 }) await _clock.PassAsync(Seconds(delay));
+        await Eventually.TrueAsync(() => connection.State == ConnectionState.Failed, "failed");
+        await _clock.IdleAsync();
+        Assert.Equal("WH-1000XM5 has no settings service. OpenSSC tries again when the device reconnects.", connection.ErrorMessage);
+
+        _endpoint.Open = (_, _) => ScriptedEndpoint.Opened(Healthy());
+        _endpoint.SetConnected(false);
+        await Eventually.TrueAsync(() => connection.State == ConnectionState.Disconnected, "disconnected");
+        _endpoint.SetConnected(true);
+        await ConnectedAsync(connection);
+    });
+
+    [Fact]
+    public Task DeviceOpensTheChannelItself_ConnectsWithoutWaiting() => OnUiThread(async connection =>
+    {
+        _endpoint.Open = (_, _) => throw new ControlServiceNotFoundException("No settings service.");
+        connection.Start();
+        foreach (double delay in new[] { 0.8, 2, 2, 2 }) await _clock.PassAsync(Seconds(delay));
+        await Eventually.TrueAsync(() => connection.State == ConnectionState.Failed, "failed");
+
+        _endpoint.Open = (_, _) => ScriptedEndpoint.Opened(Healthy());
+        _endpoint.OfferChannel();
+        await ConnectedAsync(connection);
+    });
+
+    [Theory]
+    [InlineData(typeof(OperationCanceledException), "The device took too long to answer. OpenSSC keeps trying.")]
+    [InlineData(typeof(IOException), "The settings connection couldn't be opened. Another app, such as Sony Sound Connect or Music Center on a phone, may be using it. OpenSSC keeps trying.")]
+    public Task ErrorsFromWindows_AreExplainedInWords(Type error, string expected) => OnUiThread(async connection =>
+    {
+        _endpoint.Open = (_, _) => throw (Exception)Activator.CreateInstance(error, "0x80072740: Only one usage of each socket address")!;
+        connection.Start();
+        foreach (double delay in new[] { 0.8, 2, 2, 2 }) await _clock.PassAsync(Seconds(delay));
+        await Eventually.TrueAsync(() => connection.State == ConnectionState.Failed, "failed");
+        Assert.Equal(expected, connection.ErrorMessage);
+    });
+
+    [Fact]
+    public Task FaultInsideOpenSSC_DoesNotLeaveThePageConnecting() => OnUiThread(async connection =>
+    {
+        _endpoint.Open = (_, _) => ScriptedEndpoint.Opened(Healthy());
+        int calls = 0;
+        connection.ChannelOpened += _ => { if (calls++ == 0) throw new InvalidOperationException("a bug"); };
+        connection.Start();
+        await _clock.PassAsync(Seconds(0.8));
+        await Eventually.TrueAsync(() => connection.State == ConnectionState.Failed, "failed");
+        await _clock.PassAsync(Seconds(3));
+        await ConnectedAsync(connection);
+    });
+
+    [Fact]
+    public Task DeviceBackBeforeTheOldChannelHasClosed_ConnectsAgain() => OnUiThread(async connection =>
+    {
+        var first = Healthy();
+        var closing = new TaskCompletionSource();
+        first.CloseGate = closing.Task;
+        _endpoint.Open = (attempt, _) => ScriptedEndpoint.Opened(attempt == 1 ? first : Healthy());
+        connection.Start();
+        await ConnectedAsync(connection);
+        _endpoint.SetConnected(false);
+        await Eventually.TrueAsync(() => connection.Session is null, "letting go");
+        _endpoint.SetConnected(true);
+        await ConnectedAsync(connection);
+        closing.SetResult();
+        await first.Disposed.WaitAsync(Seconds(5));
+        Assert.Equal(ConnectionState.Connected, connection.State);
+    });
+
+    [Fact]
     public Task ChannelClosedByTheDevice_SaysWhyAndReconnects() => OnUiThread(async connection =>
     {
         var channels = new List<ScriptedTransport>();

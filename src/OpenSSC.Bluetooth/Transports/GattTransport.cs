@@ -20,8 +20,10 @@ namespace OpenSSC.Bluetooth.Transports;
 public sealed class GattTransport : IByteTransport
 {
     private const int DefaultChunk = 20;
+    private const string IncompleteService = "The device's settings service over Bluetooth LE isn't one OpenSSC knows.";
 
     private readonly BluetoothLEDevice _device;
+    private readonly GattDeviceService _service;
     private readonly GattSession _session;
     private readonly GattCharacteristic _hostToDevice;
     private readonly GattCharacteristic _deviceToHost;
@@ -30,10 +32,11 @@ public sealed class GattTransport : IByteTransport
     private byte[] _pending = [];
     private int _disposed;
 
-    private GattTransport(BluetoothLEDevice device, GattSession session, GattCharacteristic hostToDevice,
+    private GattTransport(BluetoothLEDevice device, GattDeviceService service, GattSession session, GattCharacteristic hostToDevice,
         GattCharacteristic deviceToHost, int chunk)
     {
         _device = device;
+        _service = service;
         _session = session;
         _hostToDevice = hostToDevice;
         _deviceToHost = deviceToHost;
@@ -45,11 +48,14 @@ public sealed class GattTransport : IByteTransport
     public static async Task<OpenedTransport> ConnectAsync(ulong address, CancellationToken ct)
     {
         var device = await BluetoothLEDevice.FromBluetoothAddressAsync(address).AsTask(ct)
-                     ?? throw new InvalidOperationException("The device isn't reachable over Bluetooth LE.");
+                     ?? throw new ControlServiceNotFoundException("The device isn't known over Bluetooth LE.");
+        GattDeviceService? service = null;
+        GattSession? session = null;
+        GattTransport? transport = null;
         try
         {
             // G1: find a Sony control service.
-            GattDeviceService? service = null;
+            var status = GattCommunicationStatus.Success;
             ControlServiceIds.GattFamily? family = null;
             foreach (var candidate in ControlServiceIds.GattFamilies)
             {
@@ -60,17 +66,22 @@ public sealed class GattTransport : IByteTransport
                     family = candidate;
                     break;
                 }
+                if (result.Status != GattCommunicationStatus.Success) status = result.Status;
             }
             if (service is null || family is null)
-                throw new InvalidOperationException($"{device.Name} doesn't offer a Sony settings service over Bluetooth LE.");
+            {
+                throw status == GattCommunicationStatus.Success
+                    ? new ControlServiceNotFoundException($"{device.Name} doesn't offer a Sony settings service over Bluetooth LE.")
+                    : new ControlChannelException($"{device.Name} couldn't be reached over Bluetooth LE ({status}).");
+            }
 
-            var session = await GattSession.FromDeviceIdAsync(device.BluetoothDeviceId).AsTask(ct);
+            session = await GattSession.FromDeviceIdAsync(device.BluetoothDeviceId).AsTask(ct);
             session.MaintainConnection = true;
 
             var characteristics = (await service.GetCharacteristicsAsync(BluetoothCacheMode.Uncached).AsTask(ct)).Characteristics;
             GattCharacteristic? Find(Guid id) => characteristics.FirstOrDefault(c => c.Uuid == id);
-            var hostToDevice = Find(family.HostToDevice) ?? throw new InvalidOperationException("Settings characteristic missing.");
-            var deviceToHost = Find(family.DeviceToHost) ?? throw new InvalidOperationException("Settings characteristic missing.");
+            var hostToDevice = Find(family.HostToDevice) ?? throw new ControlServiceNotFoundException(IncompleteService);
+            var deviceToHost = Find(family.DeviceToHost) ?? throw new ControlServiceNotFoundException(IncompleteService);
 
             // G2: Windows negotiates the ATT MTU itself; the optimal value is read for the log only.
             if (Find(ControlServiceIds.GattOptimalMtu) is { } optimal)
@@ -86,21 +97,25 @@ public sealed class GattTransport : IByteTransport
                 chunk = PlausibleLength(value) ?? chunk;
 
             // G6: notifications on the device-to-host characteristic make the session ready.
-            var transport = new GattTransport(device, session, hostToDevice, deviceToHost, chunk);
-            var status = await deviceToHost.WriteClientCharacteristicConfigurationDescriptorAsync(
+            transport = new GattTransport(device, service, session, hostToDevice, deviceToHost, chunk);
+            status = await deviceToHost.WriteClientCharacteristicConfigurationDescriptorAsync(
                 GattClientCharacteristicConfigurationDescriptorValue.Notify).AsTask(ct);
             if (status != GattCommunicationStatus.Success)
-            {
-                await transport.DisposeAsync();
-                throw new InvalidOperationException($"Couldn't subscribe to settings notifications ({status}).");
-            }
+                throw new ControlChannelException($"The device didn't accept the settings connection over Bluetooth LE ({status}).");
 
             Log.Info($"[{device.Name}] GATT {family.Name} service open, {chunk}-byte writes");
             return new OpenedTransport(transport, TransportKind.Gatt, family.Generation, "Bluetooth LE (GATT)");
         }
         catch
         {
-            device.Dispose();
+            // Nothing is written to the device here: notifications were never turned on.
+            if (transport is not null) transport.Release();
+            else
+            {
+                session?.Dispose();
+                service?.Dispose();
+                device.Dispose();
+            }
             throw;
         }
     }
@@ -121,7 +136,7 @@ public sealed class GattTransport : IByteTransport
                 GattClientCharacteristicConfigurationDescriptorValue.Notify).AsTask(ct);
             var finished = await Task.WhenAny(determined.Task, Task.Delay(TimeSpan.FromSeconds(3), ct));
             if (finished == determined.Task && determined.Task.Result == 0x00)
-                throw new InvalidOperationException("The device reported an MTU error.");
+                throw new ControlChannelException("The device reported a problem with the settings connection over Bluetooth LE.");
         }
         finally
         {
@@ -189,9 +204,6 @@ public sealed class GattTransport : IByteTransport
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _deviceToHost.ValueChanged -= OnValueChanged;
-        _device.ConnectionStatusChanged -= OnConnectionStatusChanged;
-        _incoming.Writer.TryComplete();
         try
         {
             // G7: closing the session means turning notifications off.
@@ -199,7 +211,16 @@ public sealed class GattTransport : IByteTransport
                 GattClientCharacteristicConfigurationDescriptorValue.None).AsTask().ConfigureAwait(false);
         }
         catch { /* the link may already be gone */ }
+        Release();
+    }
+
+    private void Release()
+    {
+        _deviceToHost.ValueChanged -= OnValueChanged;
+        _device.ConnectionStatusChanged -= OnConnectionStatusChanged;
+        _incoming.Writer.TryComplete();
         _session.Dispose();
+        _service.Dispose();
         _device.Dispose();
     }
 }
