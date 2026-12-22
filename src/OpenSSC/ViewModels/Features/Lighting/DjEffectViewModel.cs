@@ -27,7 +27,7 @@ public sealed partial class DjEffectViewModel : FeatureViewModel
     public DjEffectViewModel(FeatureContext context)
         : base(context, FeatureSection.Lighting, "DJ effects", Glyphs.MusicNote)
     {
-        Description = "Choose an effect, then tap or drag on the pad to play it";
+        Description = "Choose an effect, then click the pad to play it";
         IsExperimental = true;
         byte statusSub = context.Capabilities.Has(ControlTable.Table2, 0x73) ? (byte)0x03 : (byte)0x00;
         _statusAddress = new SettingAddress(ControlTable.Table2, MessageGroups.Gen2Table2.Party, statusSub);

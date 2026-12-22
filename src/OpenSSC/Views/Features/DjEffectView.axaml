@@ -15,7 +15,7 @@
     </c:FASettingsExpander.Footer>
 
     <c:FASettingsExpanderItem IsVisible="{Binding HasEffect}">
-      <!-- The DJ pad: hold and drag for isolator, flanger and custom EQ; tap for sampler sounds. -->
+      <!-- The DJ pad: a click plays the effect at that point. Dragging does nothing. -->
       <Border x:Name="Pad" Height="180" CornerRadius="8" Margin="0,4" Cursor="Hand"
               Background="{DynamicResource ControlFillColorSecondaryBrush}"
               BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
