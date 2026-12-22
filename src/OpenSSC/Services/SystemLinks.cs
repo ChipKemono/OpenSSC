@@ -10,7 +10,15 @@ public static class SystemLinks
 
     public static void OpenFolder(string path)
     {
-        Directory.CreateDirectory(path);
+        try
+        {
+            Directory.CreateDirectory(path);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Could not create {path}", ex);
+            return;
+        }
         Open(path);
     }
 

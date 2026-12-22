@@ -34,7 +34,7 @@ public partial class App : Application
     public App()
     {
         _mainWindow = new(CreateMainWindow);
-        _exit = new(ReleaseDevicesAsync, ShutDown, endProcess: () => Environment.Exit(0));
+        _exit = new(ReleaseDevicesAsync, ShutDown, endProcess: Environment.Exit);
     }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -44,6 +44,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             _desktop = desktop;
+            Dispatcher.UIThread.UnhandledException += _exit.OnUnhandledException;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.Exit += (_, _) => _exit.ReleaseNow();
             StartServices();
@@ -162,9 +163,9 @@ public partial class App : Application
         if (_registry is not null) await _registry.DisposeAsync();
     }
 
-    private void ShutDown()
+    private void ShutDown(int exitCode)
     {
         TrayIcon.SetIcons(this, new TrayIcons());
-        _desktop?.Shutdown();
+        _desktop?.Shutdown(exitCode);
     }
 }

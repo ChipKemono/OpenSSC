@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using OpenSSC.Core.Diagnostics;
 
 namespace OpenSSC.Services;
@@ -7,10 +8,13 @@ namespace OpenSSC.Services;
 /// Bluetooth calls, so it gets a limited time, and OpenSSC ends whether it works or not.
 /// </summary>
 /// <param name="releaseDevices">Stops everything that uses Bluetooth.</param>
-/// <param name="shutDown">Closes the windows and ends the message loop.</param>
+/// <param name="shutDown">Closes the windows and ends the message loop with an exit code.</param>
 /// <param name="endProcess">Ends the process on the spot, for when even that hangs.</param>
-public sealed class ExitSequence(Func<Task> releaseDevices, Action shutDown, Action endProcess, TimeProvider? time = null)
+public sealed class ExitSequence(Func<Task> releaseDevices, Action<int> shutDown, Action<int> endProcess, TimeProvider? time = null)
 {
+    /// <summary>The process's exit code when OpenSSC ends because of an error it didn't expect.</summary>
+    public const int ErrorExitCode = 1;
+
     public static readonly TimeSpan ReleaseTime = TimeSpan.FromSeconds(5);
     public static readonly TimeSpan LastResort = TimeSpan.FromSeconds(10);
 
@@ -22,12 +26,25 @@ public sealed class ExitSequence(Func<Task> releaseDevices, Action shutDown, Act
 
     public bool HasStarted { get; private set; }
 
-    public async Task RunAsync()
+    public Task RunAsync() => RunAsync(exitCode: 0);
+
+    /// <summary>
+    /// For an error nobody caught on the UI thread. What still works is anyone's guess then, so OpenSSC
+    /// ends, but it lets go of the devices first. <see cref="Program"/> tells the user afterwards.
+    /// </summary>
+    public void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Error("Unexpected error, OpenSSC has to close", e.Exception);
+        e.Handled = true;
+        RunAsync(ErrorExitCode).LogFailure("Exiting");
+    }
+
+    private async Task RunAsync(int exitCode)
     {
         if (HasStarted) return;
         HasStarted = true;
         Log.Info("OpenSSC exiting");
-        _lastResort = _time.CreateTimer(_ => endProcess(), null, LastResort, Timeout.InfiniteTimeSpan);
+        _lastResort = _time.CreateTimer(_ => endProcess(exitCode), null, LastResort, Timeout.InfiniteTimeSpan);
         try
         {
             await releaseDevices().WaitAsync(ReleaseTime, _time);
@@ -36,7 +53,9 @@ public sealed class ExitSequence(Func<Task> releaseDevices, Action shutDown, Act
         {
             Log.Error("Could not let go of every device; exiting anyway", ex);
         }
-        shutDown();
+        shutDown(exitCode);
+        // The message to the user can stay open for as long as they like.
+        if (exitCode != 0) _lastResort.Dispose();
     }
 
     /// <summary>
