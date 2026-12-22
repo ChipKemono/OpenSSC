@@ -13,7 +13,7 @@
     <c:FASettingsExpanderItem Content="Hear your own voice" Description="How loudly you hear yourself during calls">
       <c:FASettingsExpanderItem.Footer>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Slider Width="220" Minimum="0" Maximum="{Binding OwnVoiceMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+          <Slider AutomationProperties.Name="Hear your own voice" Width="220" Minimum="0" Maximum="{Binding OwnVoiceMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
                   Value="{Binding OwnVoiceLevel}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding OwnVoiceLevel}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
         </StackPanel>
@@ -23,7 +23,7 @@
     <c:FASettingsExpanderItem Content="Call volume" IsVisible="{Binding HasCallVolume}">
       <c:FASettingsExpanderItem.Footer>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Slider Width="220" Minimum="0" Maximum="{Binding CallVolumeMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
+          <Slider AutomationProperties.Name="Call volume" Width="220" Minimum="0" Maximum="{Binding CallVolumeMaximum}" TickFrequency="1" IsSnapToTickEnabled="True"
                   Value="{Binding CallVolume}" VerticalAlignment="Center" />
           <TextBlock Text="{Binding CallVolume}" Width="28" TextAlignment="Right" VerticalAlignment="Center" />
         </StackPanel>

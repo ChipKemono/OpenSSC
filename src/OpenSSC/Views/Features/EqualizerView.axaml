@@ -10,27 +10,24 @@
     <c:FASettingsExpander.Footer>
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
-        <ComboBox MinWidth="200" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" IsEnabled="{Binding IsEnabled}" />
+        <ComboBox AutomationProperties.Name="{Binding Title}" MinWidth="200" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" IsEnabled="{Binding IsEnabled}" />
       </StackPanel>
     </c:FASettingsExpander.Footer>
 
     <c:FASettingsExpanderItem Content="Bass boost level" Description="Extra low-end power"
                               IsVisible="{Binding HasBassMode}">
       <c:FASettingsExpanderItem.Footer>
-        <ComboBox MinWidth="160" ItemsSource="{Binding BassModes}" SelectedItem="{Binding SelectedBassMode}" />
+        <ComboBox AutomationProperties.Name="Bass boost level" MinWidth="160" ItemsSource="{Binding BassModes}" SelectedItem="{Binding SelectedBassMode}"
+                  IsEnabled="{Binding IsEnabled}" />
       </c:FASettingsExpanderItem.Footer>
     </c:FASettingsExpanderItem>
 
     <c:FASettingsExpanderItem IsVisible="{Binding HasBands}">
-      <Grid ColumnDefinitions="Auto,*" Margin="0,8">
+      <StackPanel Margin="0,8" Spacing="8">
         <fv:EqBandsView Bands="{Binding Bands}" IsEnabled="{Binding IsEnabled}" />
-        <StackPanel Grid.Column="1" Margin="32,0,0,0" VerticalAlignment="Center" Spacing="8">
-          <TextBlock Text="Your curve" FontWeight="SemiBold" />
-          <TextBlock Classes="Caption" TextWrapping="Wrap" MaxWidth="320" HorizontalAlignment="Left"
-                     Text="Moving a slider on a built-in preset switches to Custom." />
-          <Button Content="Reset to flat" Command="{Binding ResetToFlatCommand}" Margin="0,8,0,0" />
-        </StackPanel>
-      </Grid>
+        <TextBlock Classes="Caption" TextWrapping="Wrap" Text="Moving a slider on a built-in preset switches to Custom." />
+        <Button Content="Reset to flat" Command="{Binding ResetToFlatCommand}" IsEnabled="{Binding IsEnabled}" />
+      </StackPanel>
     </c:FASettingsExpanderItem>
   </c:FASettingsExpander>
 </UserControl>

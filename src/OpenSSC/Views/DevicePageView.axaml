@@ -45,9 +45,14 @@
     <v:DeviceHeaderView Margin="36,24,36,0" MaxWidth="1000" />
 
     <!-- Tabs -->
-    <TabStrip Grid.Row="1" Margin="28,12,28,0" MaxWidth="1008"
+    <TabStrip Grid.Row="1" AutomationProperties.Name="Settings pages" Margin="28,12,28,0" MaxWidth="1008"
               ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
               IsVisible="{Binding IsConnected}">
+      <TabStrip.Styles>
+        <Style Selector="TabStripItem" x:DataType="vm:FeatureSectionViewModel">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        </Style>
+      </TabStrip.Styles>
       <TabStrip.ItemTemplate>
         <DataTemplate DataType="vm:FeatureSectionViewModel">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -60,7 +65,7 @@
 
     <ScrollViewer Grid.Row="2" IsVisible="{Binding IsConnected}">
       <StackPanel Margin="36,12,36,36" MaxWidth="1000" Spacing="4">
-        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoadingFeatures}" Margin="2,0,2,8" />
+        <ProgressBar AutomationProperties.Name="Loading settings" IsIndeterminate="True" IsVisible="{Binding IsLoadingFeatures}" Margin="2,0,2,8" />
         <ItemsControl ItemsSource="{Binding CurrentFeatures}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>

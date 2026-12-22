@@ -30,7 +30,7 @@
   <Grid RowDefinitions="48,*">
     <!-- Title bar, as in Windows 11 Settings. Not hit-testable, so it drags the window. -->
     <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,0,0" IsHitTestVisible="False">
-      <Image Source="/Assets/openssc.png" Width="16" Height="16" VerticalAlignment="Center" />
+      <Image Source="/Assets/openssc.png" AutomationProperties.AccessibilityView="Raw" Width="16" Height="16" VerticalAlignment="Center" />
       <TextBlock Text="OpenSSC" FontSize="12" VerticalAlignment="Center" />
       <Border Classes="Chip" IsVisible="{Binding Registry.IsDemo}" VerticalAlignment="Center">
         <TextBlock Text="Demo devices" />
@@ -47,7 +47,17 @@
                      Title="{Binding Registry.BluetoothProblemTitle}"
                      Message="{Binding Registry.BluetoothProblemMessage}" />
 
-        <ListBox Grid.Row="2" Classes="Nav" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}">
+        <ListBox Grid.Row="2" Classes="Nav" AutomationProperties.Name="Devices" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="vm:DeviceViewModel">
+              <Setter Property="AutomationProperties.Name">
+                <MultiBinding StringFormat="{}{0}, {1}">
+                  <Binding Path="Name" />
+                  <Binding Path="StatusText" />
+                </MultiBinding>
+              </Setter>
+            </Style>
+          </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate DataType="vm:DeviceViewModel">
               <Grid ColumnDefinitions="Auto,*,Auto" Height="56">
@@ -69,7 +79,7 @@
                    IsVisible="{Binding !HasDevices}"
                    Text="Sony devices paired with this PC appear here." />
 
-        <Button Grid.Row="3" Classes="NavButton" Classes.Selected="{Binding IsSettingsOpen}"
+        <Button Grid.Row="3" Classes="NavButton" AutomationProperties.Name="Settings" Classes.Selected="{Binding IsSettingsOpen}"
                 Command="{Binding OpenSettingsCommand}">
           <Grid ColumnDefinitions="Auto,Auto,*" Height="40">
             <Border Classes="SelectionPill" IsVisible="{Binding IsSettingsOpen}" />

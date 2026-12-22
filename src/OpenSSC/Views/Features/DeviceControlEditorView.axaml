@@ -6,9 +6,9 @@
              x:DataType="vm:DeviceControlViewModel">
   <!-- The editor for one Music Centre setting. Exactly one of these is visible, by the setting's kind. -->
   <Panel IsEnabled="{Binding IsEnabled}" VerticalAlignment="Center">
-    <ToggleSwitch IsVisible="{Binding IsToggle}" IsChecked="{Binding IsOn}" HorizontalAlignment="Right" />
+    <ToggleSwitch AutomationProperties.Name="{Binding Title}" IsVisible="{Binding IsToggle}" IsChecked="{Binding IsOn}" HorizontalAlignment="Right" />
 
-    <ComboBox IsVisible="{Binding HasChoices}" MinWidth="220" HorizontalAlignment="Right"
+    <ComboBox AutomationProperties.Name="{Binding Title}" IsVisible="{Binding HasChoices}" MinWidth="220" HorizontalAlignment="Right"
               ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}">
       <ComboBox.ItemTemplate>
         <DataTemplate DataType="core:ControlOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
@@ -16,22 +16,22 @@
     </ComboBox>
 
     <StackPanel IsVisible="{Binding IsNumber}" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
-      <Slider Width="220" Minimum="{Binding Control.Minimum}" Maximum="{Binding Control.Maximum}" Value="{Binding Number}"
+      <Slider AutomationProperties.Name="{Binding Title}" Width="220" Minimum="{Binding Control.Minimum}" Maximum="{Binding Control.Maximum}" Value="{Binding Number}"
               TickFrequency="{Binding Control.Step}" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
       <TextBlock Text="{Binding NumberText}" MinWidth="36" TextAlignment="Right" VerticalAlignment="Center" />
     </StackPanel>
 
     <StackPanel IsVisible="{Binding IsStepper}" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
       <TextBlock Text="{Binding NumberText}" VerticalAlignment="Center" />
-      <Button Content="−" Command="{Binding DecreaseCommand}" ToolTip.Tip="Lower" />
-      <Button Content="+" Command="{Binding IncreaseCommand}" ToolTip.Tip="Raise" />
+      <Button Content="−" Command="{Binding DecreaseCommand}" ToolTip.Tip="Lower" AutomationProperties.Name="{Binding Title, StringFormat='Lower {0}'}" />
+      <Button Content="+" Command="{Binding IncreaseCommand}" ToolTip.Tip="Raise" AutomationProperties.Name="{Binding Title, StringFormat='Raise {0}'}" />
     </StackPanel>
 
     <Button IsVisible="{Binding IsAction}" Content="{Binding Title}" Command="{Binding RunCommand}" HorizontalAlignment="Right" />
 
     <StackPanel IsVisible="{Binding IsText}" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-      <TextBox Width="220" Text="{Binding Text}" />
-      <Button Content="Save" Command="{Binding ApplyTextCommand}" />
+      <TextBox AutomationProperties.Name="{Binding Title}" Width="220" Text="{Binding Text}" />
+      <Button Content="Save" AutomationProperties.Name="{Binding Title, StringFormat='Save {0}'}" Command="{Binding ApplyTextCommand}" />
     </StackPanel>
 
     <SelectableTextBlock IsVisible="{Binding IsLabel}" Text="{Binding Text}" HorizontalAlignment="Right" VerticalAlignment="Center" />

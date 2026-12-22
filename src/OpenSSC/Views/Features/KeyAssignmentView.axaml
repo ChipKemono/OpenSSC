@@ -14,7 +14,7 @@
       <DataTemplate DataType="vm:KeyViewModel">
         <c:FASettingsExpanderItem Content="{Binding Label}" IsEnabled="{Binding IsEnabled}">
           <c:FASettingsExpanderItem.Footer>
-            <ComboBox MinWidth="240" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" />
+            <ComboBox AutomationProperties.Name="{Binding Label}" MinWidth="240" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" />
           </c:FASettingsExpanderItem.Footer>
         </c:FASettingsExpanderItem>
       </DataTemplate>

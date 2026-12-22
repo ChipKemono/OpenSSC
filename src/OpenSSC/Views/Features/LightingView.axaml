@@ -8,13 +8,13 @@
              IsVisible="{Binding IsAvailable}">
   <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}" IsExpanded="True">
     <c:FASettingsExpander.Footer>
-      <ToggleSwitch IsChecked="{Binding LightsOn}" IsEnabled="{Binding IsEnabled}" />
+      <ToggleSwitch AutomationProperties.Name="{Binding Title}" IsChecked="{Binding LightsOn}" IsEnabled="{Binding IsEnabled}" />
     </c:FASettingsExpander.Footer>
 
     <c:FASettingsExpanderItem>
       <StackPanel Spacing="8" Margin="0,4">
         <TextBlock Text="Light mode" FontWeight="SemiBold" />
-        <ListBox Classes="Tiles" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+        <ListBox Classes="Tiles" AutomationProperties.Name="Light mode" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
                  AutoScrollToSelectedItem="False" IsEnabled="{Binding IsEnabled}">
           <ListBox.ItemTemplate>
             <DataTemplate DataType="val:ValueOption">

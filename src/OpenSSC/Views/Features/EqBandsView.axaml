@@ -2,23 +2,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:snd="using:OpenSSC.ViewModels.Features.Sound"
              x:Class="OpenSSC.Views.Features.EqBandsView">
-  <!-- A row of vertical equaliser sliders; the bands come from the Bands property. -->
-  <ItemsControl x:Name="Items">
-    <ItemsControl.ItemsPanel>
-      <ItemsPanelTemplate>
-        <StackPanel Orientation="Horizontal" Spacing="4" />
-      </ItemsPanelTemplate>
-    </ItemsControl.ItemsPanel>
-    <ItemsControl.ItemTemplate>
-      <DataTemplate DataType="snd:EqBandViewModel">
-        <StackPanel Width="64" Spacing="6">
-          <TextBlock Text="{Binding ValueText}" HorizontalAlignment="Center" FontWeight="SemiBold" />
-          <Slider Orientation="Vertical" Height="170" HorizontalAlignment="Center"
-                  Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Value}"
-                  TickFrequency="1" IsSnapToTickEnabled="True" />
-          <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Classes="Caption" />
-        </StackPanel>
-      </DataTemplate>
-    </ItemsControl.ItemTemplate>
-  </ItemsControl>
+  <!-- A row of vertical equaliser sliders; the bands come from the Bands property. They share the width
+       there is, and scroll sideways when there isn't enough. -->
+  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
+    <!-- The margin is the scroll bar's place: it's drawn over the content. -->
+    <ItemsControl x:Name="Items" Margin="0,0,0,14">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <UniformGrid Rows="1" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="snd:EqBandViewModel">
+          <StackPanel MinWidth="48" Spacing="6">
+            <TextBlock Text="{Binding ValueText}" HorizontalAlignment="Center" FontWeight="SemiBold" />
+            <Slider AutomationProperties.Name="{Binding Label, StringFormat='Equaliser, {0}'}" Orientation="Vertical" Height="170" HorizontalAlignment="Center"
+                    Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Value="{Binding Value}"
+                    TickFrequency="1" IsSnapToTickEnabled="True" />
+            <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" Classes="Caption" />
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
 </UserControl>

@@ -75,11 +75,13 @@
                  Margin="2,0,16,1"
                  MaxWidth="320"
                  TextTrimming="CharacterEllipsis"
+                 AutomationProperties.LiveSetting="Polite"
                  IsVisible="False" />
 
       <TextBlock x:Name="ValueText"
                  Grid.Column="2"
                  FontSize="14"
+                 AutomationProperties.LiveSetting="Polite"
                  Foreground="{DynamicResource OsdForeground}"
                  MinWidth="40"
                  Padding="0,0,2,0"

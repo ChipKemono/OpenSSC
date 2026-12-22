@@ -7,7 +7,7 @@
              IsVisible="{Binding IsAvailable}">
   <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
     <c:FASettingsExpander.Footer>
-      <ComboBox MinWidth="220" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsEnabled="{Binding IsEnabled}" />
+      <ComboBox AutomationProperties.Name="{Binding Title}" MinWidth="220" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsEnabled="{Binding IsEnabled}" />
     </c:FASettingsExpander.Footer>
   </c:FASettingsExpander>
 </UserControl>

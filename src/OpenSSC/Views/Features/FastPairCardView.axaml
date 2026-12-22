@@ -7,7 +7,7 @@
              IsVisible="{Binding IsAvailable}">
   <c:FASettingsExpander Header="{Binding Title}" Description="{Binding DisplayDescription}">
     <c:FASettingsExpander.Footer>
-      <ToggleSwitch IsChecked="{Binding Settings.FastPairPopups}" />
+      <ToggleSwitch AutomationProperties.Name="{Binding Title}" IsChecked="{Binding Settings.FastPairPopups}" />
     </c:FASettingsExpander.Footer>
   </c:FASettingsExpander>
 </UserControl>

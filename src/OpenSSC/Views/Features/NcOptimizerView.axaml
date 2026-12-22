@@ -11,9 +11,9 @@
         <Border Classes="Badge" IsVisible="{Binding IsExperimental}"><TextBlock Text="Experimental" /></Border>
         <TextBlock Classes="Caption" Text="{Binding ResultText}" VerticalAlignment="Center" />
         <TextBlock Classes="Caption" Text="{Binding ProgressText}" VerticalAlignment="Center" IsVisible="{Binding IsRunning}" />
-        <c:FAProgressRing IsIndeterminate="True" Width="16" Height="16" IsVisible="{Binding IsRunning}" />
-        <Button Content="Start" Command="{Binding StartCommand}" IsVisible="{Binding IsIdle}" />
-        <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" />
+        <c:FAProgressRing AutomationProperties.Name="Measuring" IsIndeterminate="True" Width="16" Height="16" IsVisible="{Binding IsRunning}" />
+        <Button Content="Start" AutomationProperties.Name="{Binding Title, StringFormat='Start {0}'}" Command="{Binding StartCommand}" IsVisible="{Binding IsIdle}" />
+        <Button Content="Cancel" AutomationProperties.Name="{Binding Title, StringFormat='Cancel {0}'}" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}" />
       </StackPanel>
     </c:FASettingsExpander.Footer>
   </c:FASettingsExpander>
