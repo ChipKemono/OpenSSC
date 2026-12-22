@@ -4,8 +4,9 @@
         x:Class="OpenSSC.Flyouts.NearbyDevicePopup"
         x:DataType="vm:NearbyDeviceViewModel"
         Title="New device nearby"
+        Icon="/Assets/openssc.ico"
         WindowDecorations="None"
-        ShowInTaskbar="False"
+        ShowInTaskbar="True"
         ShowActivated="False"
         Topmost="True"
         CanResize="False"
@@ -30,7 +31,8 @@
     </ResourceDictionary>
   </Window.Resources>
 
-  <!-- Styled like a Windows 11 notification. Takes clicks, but never takes focus. -->
+  <!-- Styled like a Windows 11 notification. Takes clicks without taking the focus; Alt+Tab and the taskbar
+       lead to it, for people who use the keyboard. -->
   <Border x:Name="Surface" CornerRadius="8" BorderThickness="1"
           Background="{DynamicResource PopupBackground}"
           BorderBrush="{DynamicResource PopupBorder}"
@@ -60,13 +62,14 @@
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
-          <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap"
+          <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                     AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
       </Grid>
 
-      <Grid Grid.Row="2" ColumnDefinitions="*,8,*" Margin="0,14,0,0">
+      <Grid x:Name="Actions" Grid.Row="2" ColumnDefinitions="*,8,*" Margin="0,14,0,0">
         <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                 Content="{Binding ConnectText}" Command="{Binding ConnectCommand}" IsVisible="{Binding IsIdle}" />
         <Button Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
