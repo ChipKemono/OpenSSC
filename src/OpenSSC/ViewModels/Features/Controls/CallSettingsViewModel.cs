@@ -35,19 +35,19 @@ public sealed partial class CallSettingsViewModel : FeatureViewModel
         yield return new(Address.Table, Address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (Address.IsCapability(m) && m.HasBytes(3))
+        if (Address.IsCapability(message) && message.HasBytes(3))
         {
-            if (m[2] >= 2) OwnVoiceMaximum = m[2];
-            if (m.ByteAt(3) is { } max && max >= 2) CallVolumeMaximum = max;
+            if (message[2] >= 2) OwnVoiceMaximum = message[2];
+            if (message.ByteAt(3) is { } max && max >= 2) CallVolumeMaximum = max;
         }
-        else if (Address.IsParameter(m) && m.HasBytes(3))
+        else if (Address.IsParameter(message) && message.HasBytes(3))
         {
-            _last = m;
-            OwnVoiceLevel = Math.Min(m[2], OwnVoiceMaximum);
-            HasCallVolume = m.HasBytes(4);
-            if (HasCallVolume) CallVolume = Math.Min(m[3], CallVolumeMaximum);
+            _last = message;
+            OwnVoiceLevel = Math.Min(message[2], OwnVoiceMaximum);
+            HasCallVolume = message.HasBytes(4);
+            if (HasCallVolume) CallVolume = Math.Min(message[3], CallVolumeMaximum);
             IsAvailable = true;
         }
     }

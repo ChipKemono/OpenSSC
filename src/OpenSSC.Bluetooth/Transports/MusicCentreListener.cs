@@ -80,7 +80,7 @@ public sealed class MusicCentreListener : IDisposable
             await listener.BindServiceNameAsync(provider.ServiceId.AsString(), SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication);
             lock (_gate)
             {
-                if (_disposed) throw new ObjectDisposedException(nameof(MusicCentreListener));
+                ObjectDisposedException.ThrowIf(_disposed, this);
                 // Music Center registers under this name; a device may look for it.
                 var name = Encoding.UTF8.GetBytes("com.sony.songpal.tandem");
                 byte[] attribute = [SdpTextType, (byte)name.Length, .. name];

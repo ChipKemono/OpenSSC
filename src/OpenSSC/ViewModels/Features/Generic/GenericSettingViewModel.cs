@@ -120,10 +120,10 @@ public sealed partial class ChoiceSettingViewModel : GenericSettingViewModel
     /// A capability reply that lists the supported codes: <c>[id, sub, count, codes…]</c>. Only
     /// those are offered, plus the current value, so the list matches what the device has.
     /// </summary>
-    protected override void ApplyCapability(ProtocolMessage m)
+    protected override void ApplyCapability(ProtocolMessage message)
     {
-        if (!Definition.OptionsFromCapability || m.ByteAt(2) is not { } count || count == 0 || !m.HasBytes(3 + count)) return;
-        var supported = m.Payload.Skip(3).Take(count).ToHashSet();
+        if (!Definition.OptionsFromCapability || message.ByteAt(2) is not { } count || count == 0 || !message.HasBytes(3 + count)) return;
+        var supported = message.Payload.Skip(3).Take(count).ToHashSet();
         // A model whose inputs are confirmed on hardware keeps to that list.
         if (Definition.ModelOptions?.Invoke(Context.Model) is { Count: > 0 } confirmed) supported.IntersectWith(confirmed);
         var all = Definition.Options ?? [];

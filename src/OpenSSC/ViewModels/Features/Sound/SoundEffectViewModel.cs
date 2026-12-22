@@ -38,31 +38,31 @@ public sealed partial class SoundEffectViewModel : FeatureViewModel
         yield return new(Address.Table, Address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
         // A capability reply listing the effects replaces the defaults when every code is plausible.
-        if (Address.IsCapability(m) && m.HasBytes(3) && m.Length == 3 + m[2] && m[2] is > 0 and < 16)
+        if (Address.IsCapability(message) && message.HasBytes(3) && message.Length == 3 + message[2] && message[2] is > 0 and < 16)
         {
             var keep = Selected?.Code;
             Options.Clear();
-            foreach (var code in m.Payload.Skip(3))
+            foreach (var code in message.Payload.Skip(3))
                 Options.Add(new ValueOption(code, EqualizerValues.SoundEffectName(code, _ultNames)));
             Selected = keep is { } k ? Options.Find(k) : null;
             return;
         }
-        if (!Address.IsParameter(m) || !m.HasBytes(3)) return;
+        if (!Address.IsParameter(message) || !message.HasBytes(3)) return;
 
         var previous = Selected;
-        var option = Options.Find(m[2]);
+        var option = Options.Find(message[2]);
         if (option is null)
         {
-            option = new ValueOption(m[2], EqualizerValues.SoundEffectName(m[2], _ultNames));
+            option = new ValueOption(message[2], EqualizerValues.SoundEffectName(message[2], _ultNames));
             Options.Add(option);
         }
         Selected = option;
         IsAvailable = true;
 
-        if (Address.IsNotification(m) && previous is not null && previous.Code != option.Code)
+        if (Address.IsNotification(message) && previous is not null && previous.Code != option.Code)
             RaiseModeChanged(Glyphs.Speaker, option.Label);
     }
 

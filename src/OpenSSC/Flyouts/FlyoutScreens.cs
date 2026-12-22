@@ -15,6 +15,6 @@ internal static class FlyoutScreens
         nint own = flyout.TryGetPlatformHandle()?.Handle ?? 0;
         if (Win32.ForegroundWindowCentre(own) is { } centre && flyout.Screens.ScreenFromPoint(new PixelPoint(centre.X, centre.Y)) is { } screen)
             return screen;
-        return flyout.Screens.Primary ?? flyout.Screens.All.FirstOrDefault();
+        return flyout.Screens.Primary ?? (flyout.Screens.All is [var first, ..] ? first : null);
     }
 }

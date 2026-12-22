@@ -79,13 +79,13 @@ public sealed partial class NoiseControlViewModel : FeatureViewModel
         yield return new(ControlTable.Table1, NoiseControlCodec.Query(_layout));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (!NoiseControlCodec.IsParameter(m) || m.SubFunction != _layout) return;
-        if (NoiseControlCodec.Decode(m, Context.Generation) is not { } state) return;
+        if (!NoiseControlCodec.IsParameter(message) || message.SubFunction != _layout) return;
+        if (NoiseControlCodec.Decode(message, Context.Generation) is not { } state) return;
 
         var previous = IsAvailable ? Mode : (NoiseMode?)null;
-        _last = m;
+        _last = message;
         BuildModes(state.Features);
         HasAmbientLevel = state.Features.HasFlag(NoiseFeatures.AmbientLevel);
         HasVoiceFocus = state.Features.HasFlag(NoiseFeatures.VoiceFocus);
@@ -103,7 +103,7 @@ public sealed partial class NoiseControlViewModel : FeatureViewModel
         IsChanging = state.ChangeInProgress;
         IsAvailable = true;
 
-        if (m.Id == NoiseControlCodec.ParameterNotifyId && previous is { } was && was != state.Mode)
+        if (message.Id == NoiseControlCodec.ParameterNotifyId && previous is { } was && was != state.Mode)
             RaiseModeChanged(Glyphs.Headphones, SelectedMode?.Label ?? "Noise control");
     }
 

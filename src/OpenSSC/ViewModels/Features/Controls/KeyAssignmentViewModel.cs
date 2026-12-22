@@ -64,17 +64,17 @@ public sealed class KeyAssignmentViewModel : FeatureViewModel
         yield return new(_address.Table, _address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (_address.IsStatus(m) && m.HasBytes(3))
+        if (_address.IsStatus(message) && message.HasBytes(3))
         {
-            for (int i = 0; i < Keys.Count && 2 + i < m.Length; i++) Keys[i].IsEnabled = m[2 + i] == 0x00;
+            for (int i = 0; i < Keys.Count && 2 + i < message.Length; i++) Keys[i].IsEnabled = message[2 + i] == 0x00;
             return;
         }
-        if (!_address.IsParameter(m) || !m.HasBytes(3)) return;
-        int count = m[2];
-        if (count is 0 or > 8 || !m.HasBytes(3 + count)) return;
-        _last = m;
+        if (!_address.IsParameter(message) || !message.HasBytes(3)) return;
+        int count = message[2];
+        if (count is 0 or > 8 || !message.HasBytes(3 + count)) return;
+        _last = message;
 
         if (Keys.Count != count)
         {
@@ -84,7 +84,7 @@ public sealed class KeyAssignmentViewModel : FeatureViewModel
         for (int i = 0; i < count; i++)
         {
             var key = Keys[i];
-            byte code = m[3 + i];
+            byte code = message[3 + i];
             var option = key.Options.Find(code);
             if (option is null)
             {

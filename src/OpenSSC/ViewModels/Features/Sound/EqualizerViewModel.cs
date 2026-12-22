@@ -69,19 +69,19 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
         yield return new(Address.Table, Address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (Address.IsCapability(m))
+        if (Address.IsCapability(message))
         {
-            ApplyCapability(EqualizerCodec.DecodeCapability(m));
+            ApplyCapability(EqualizerCodec.DecodeCapability(message));
             return;
         }
-        if (Address.IsStatus(m) && m.HasBytes(3))
+        if (Address.IsStatus(message) && message.HasBytes(3))
         {
-            ApplyAvailability(m[2], m.ByteAt(3) is { } reason ? EqualizerValues.PresetUnavailableReason(reason) : null);
+            ApplyAvailability(message[2], message.ByteAt(3) is { } reason ? EqualizerValues.PresetUnavailableReason(reason) : null);
             return;
         }
-        if (!Address.IsParameter(m) || EqualizerCodec.Decode(m, Context.Generation) is not { } state) return;
+        if (!Address.IsParameter(message) || EqualizerCodec.Decode(message, Context.Generation) is not { } state) return;
 
         var previous = SelectedPreset;
         SelectedPreset = PresetOption(state.Preset);
@@ -89,7 +89,7 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
         if (CanAdjustBands && state.Bands.Count > 0) ApplyBands(state.Bands);
         IsAvailable = true;
 
-        if (Address.IsNotification(m) && previous is not null && previous.Code != state.Preset)
+        if (Address.IsNotification(message) && previous is not null && previous.Code != state.Preset)
             RaiseModeChanged(Glyphs.Equalizer, $"Equaliser · {SelectedPreset.Label}");
     }
 

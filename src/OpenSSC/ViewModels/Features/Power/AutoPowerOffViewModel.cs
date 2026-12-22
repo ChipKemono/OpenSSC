@@ -46,10 +46,10 @@ public sealed partial class AutoPowerOffViewModel : FeatureViewModel
         yield return new(_address.Table, _address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (!_address.IsParameter(m) || m.ByteAt(ChoiceOffset) is not { } code) return;
-        _last = m;
+        if (!_address.IsParameter(message) || message.ByteAt(ChoiceOffset) is not { } code) return;
+        _last = message;
         var option = Options.Find(code);
         if (option is null)
         {

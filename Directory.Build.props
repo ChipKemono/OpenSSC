@@ -6,6 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
 
+    <!-- Which rules apply, and why some do not, is in .editorconfig. CI treats warnings as errors. -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
     <Version>0.9.0</Version>
     <Authors>OpenSSC contributors</Authors>
     <Product>OpenSSC (Open Source Sound Connect)</Product>

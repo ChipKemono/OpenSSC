@@ -43,14 +43,14 @@ public sealed partial class PairedHostsViewModel : FeatureViewModel
         yield return new(ControlTable.Table2, ListAddress.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (HostListCodec.DecodeCapability(m) is { } limits && m.SubFunction == _listSub)
+        if (HostListCodec.DecodeCapability(message) is { } limits && message.SubFunction == _listSub)
         {
             _maxConnected = Math.Max(1, limits.MaxConnected);
             UpdateSummary();
         }
-        else if (HostListCodec.DecodeList(m) is { } list)
+        else if (HostListCodec.DecodeList(message) is { } list)
         {
             Apply(list);
         }
@@ -129,8 +129,8 @@ public sealed partial class PairedHostsViewModel : FeatureViewModel
         host.IsBusy = true;
         try
         {
-            var reply = await Context.Channel.RequestAsync(ControlTable.Table2, request, m =>
-                HostListCodec.DecodeResult(m) is { } r && isFinal(r) &&
+            var reply = await Context.Channel.RequestAsync(ControlTable.Table2, request, message =>
+                HostListCodec.DecodeResult(message) is { } r && isFinal(r) &&
                 (r.Address is null || string.Equals(r.Address, host.Address, StringComparison.OrdinalIgnoreCase)), ResultTimeout);
             return reply is null ? null : HostListCodec.DecodeResult(reply);
         }

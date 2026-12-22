@@ -43,9 +43,9 @@ public sealed partial class GeneralSettingViewModel : FeatureViewModel
         yield return new(_address.Table, _address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (_address.IsCapability(m) && GeneralSettingCodec.DecodeCapability(m, generation1: !Context.IsGen2) is { } description)
+        if (_address.IsCapability(message) && GeneralSettingCodec.DecodeCapability(message, generation1: !Context.IsGen2) is { } description)
         {
             var known = description.TitleKey is { } key ? KnownSetting(key) : null;
             if ((known?.Title ?? description.Title) is { } title)
@@ -59,18 +59,18 @@ public sealed partial class GeneralSettingViewModel : FeatureViewModel
             IsExperimental = IsList;
             return;
         }
-        if (!_address.IsParameter(m) || !m.HasBytes(4)) return;
-        _last = m;
+        if (!_address.IsParameter(message) || !message.HasBytes(4)) return;
+        _last = message;
         // The setting kind byte: generation 2 uses 0x01 for a list, generation 1 uses 0x02.
-        if (m[2] == (Context.IsGen2 ? (byte)GeneralSettingKind.List : (byte)0x02)) IsList = true;
+        if (message[2] == (Context.IsGen2 ? (byte)GeneralSettingKind.List : (byte)0x02)) IsList = true;
 
         if (IsList)
         {
             // List entries are not described by the protocol; show them by position.
-            for (int i = Options.Count; i <= Math.Max(m[3], (byte)3); i++) Options.Add(new ValueOption((byte)i, $"Option {i + 1}"));
-            Selected = Options.Find(m[3]);
+            for (int i = Options.Count; i <= Math.Max(message[3], (byte)3); i++) Options.Add(new ValueOption((byte)i, $"Option {i + 1}"));
+            Selected = Options.Find(message[3]);
         }
-        else if (OnOff.Decode(m[3], _coding) is { } on)
+        else if (OnOff.Decode(message[3], _coding) is { } on)
         {
             IsOn = on;
         }

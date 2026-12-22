@@ -18,3 +18,17 @@ csharp_style_namespace_declarations = file_scoped:warning
 csharp_style_var_for_built_in_types = true:silent
 csharp_prefer_braces = when_multiline:silent
 dotnet_sort_system_directives_first = true
+
+# Fires for semaphores and for objects that live as long as the process, such as the App class.
+dotnet_diagnostic.CA1001.severity = suggestion
+# "Identifier contains type name": BatteryKind.Single is the right word.
+dotnet_diagnostic.CA1720.severity = none
+
+[src/OpenSSC/ViewModels/**.cs]
+# XAML binds to instance properties, so a property can't become static because it needs no state.
+dotnet_diagnostic.CA1822.severity = none
+
+[tests/**.cs]
+# Test names are sentences with underscores; literal arrays make the expected bytes readable.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none

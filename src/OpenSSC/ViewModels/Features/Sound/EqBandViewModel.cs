@@ -24,7 +24,7 @@ public sealed partial class EqBandViewModel : ObservableObject
     [ObservableProperty] private int _maximum;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ValueText))] private int _value;
 
-    public string ValueText => Value > 0 ? $"+{Value}" : Value.ToString();
+    public string ValueText => Value > 0 ? $"+{Value}" : $"{Value}";
 
     /// <summary>Sets the value from device data without reporting a user change.</summary>
     public void SetSilently(int value)

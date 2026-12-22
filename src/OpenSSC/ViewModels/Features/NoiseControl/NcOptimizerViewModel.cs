@@ -55,21 +55,21 @@ public sealed partial class NcOptimizerViewModel : FeatureViewModel
         yield return new(_address.Table, _address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (_address.IsStatus(m) && m.ByteAt(ProgressOffset) is { } step)
+        if (_address.IsStatus(message) && message.ByteAt(ProgressOffset) is { } step)
         {
             Progress = step;
             ProgressText = NoiseControlValues.CalibrationProgress(step);
             IsAvailable = true;
         }
-        else if (_address.IsParameter(m) && m.HasBytes(3))
+        else if (_address.IsParameter(message) && message.HasBytes(3))
         {
             // Pressure is the last result byte for the fit-and-pressure and pressure-only variants.
             // Generation 1: personal type, personal result, pressure type (0x01 = measured), pressure.
             string? pressure = Context.IsGen2
-                ? _address.SubFunction != 0x01 ? NoiseControlValues.PressureText(m[^1]) : null
-                : m.ByteAt(4) == 0x01 && m.ByteAt(5) is { } p ? NoiseControlValues.PressureText(p) : null;
+                ? _address.SubFunction != 0x01 ? NoiseControlValues.PressureText(message[^1]) : null
+                : message.ByteAt(4) == 0x01 && message.ByteAt(5) is { } p ? NoiseControlValues.PressureText(p) : null;
             ResultText = pressure is null ? null : $"Air pressure {pressure}";
             IsAvailable = true;
         }

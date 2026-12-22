@@ -195,7 +195,7 @@ public abstract class MusicCentreSession : IDeviceSession
 
         // Update our own state first, so whoever is waiting for the reply sees it applied.
         try { OnMessage(frame.Payload); }
-        catch (IndexOutOfRangeException) { Log.Warn($"[{Tag}] message too short: {Convert.ToHexString(frame.Payload)}"); }
+        catch (Exception ex) when (ex is IndexOutOfRangeException or MalformedMessageException) { Log.Warn($"[{Tag}] message too short: {Convert.ToHexString(frame.Payload)}"); }
 
         Pending[] waiting;
         lock (_pending) waiting = _pending.ToArray();

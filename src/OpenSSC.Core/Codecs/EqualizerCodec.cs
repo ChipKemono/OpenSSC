@@ -106,7 +106,7 @@ public static class CustomEqCodec
             int value = (m[at + 1] << 8) | m[at + 2];
             labels[i] = kind switch
             {
-                0x01 => value >= 1000 ? $"{value / 1000.0:0.#}k" : value.ToString(),
+                0x01 => value >= 1000 ? $"{value / 1000.0:0.#}k" : $"{value}",
                 0x02 => $"{value}k",
                 0x10 when value == 0x0001 => "Clear Bass",
                 _ => $"Band {i + 1}",

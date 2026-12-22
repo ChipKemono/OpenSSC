@@ -210,7 +210,7 @@ public class MusicCentreTests
         await using var session = await ReadyAsync(new TandemSession(device.Connect(), "test", Fast));
 
         Assert.Equal("100201", Sent(device)[0]);
-        Assert.DoesNotContain(Sent(device), p => p.StartsWith("0F") || p.StartsWith("35"));
+        Assert.DoesNotContain(Sent(device), p => p[..2] is "0F" or "35");
         Assert.Equal(new MusicCentreBattery(65, true), session.Battery);
 
         var volume = Control(session, "Volume", "Volume");

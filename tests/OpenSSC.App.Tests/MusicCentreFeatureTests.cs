@@ -114,7 +114,7 @@ public class MusicCentreFeatureTests
         await WaitUntil(() => !soundbar.IsConnected);
         Assert.False(soundbar.NeedsQuietRadio);
 
-        await using var headphones = await ConnectAsync((SimulatedEndpoint)SimulatedProfiles.DemoEndpoints().First());
+        await using var headphones = await ConnectAsync((SimulatedEndpoint)SimulatedProfiles.DemoEndpoints()[0]);
         Assert.False(headphones.NeedsQuietRadio);
     });
 

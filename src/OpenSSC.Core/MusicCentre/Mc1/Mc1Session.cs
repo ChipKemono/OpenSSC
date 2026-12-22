@@ -396,25 +396,25 @@ public sealed class Mc1Session : MusicCentreSession
 
     // ------------------------------------------------------------------ messages
 
-    protected override void OnMessage(byte[] p)
+    protected override void OnMessage(byte[] payload)
     {
-        switch (p[0])
+        switch (payload[0])
         {
             case Mc1Message.VolumeReply or Mc1Message.VolumeNotify:
-                double level = p[1] is Mc1Function.Mute or Mc1Function.MuteCycle ? p[2] : unchecked((sbyte)p[2]);
-                UpdateState(VolumeKey(p[1]), s => s with { Value = level });
+                double level = payload[1] is Mc1Function.Mute or Mc1Function.MuteCycle ? payload[2] : unchecked((sbyte)payload[2]);
+                UpdateState(VolumeKey(payload[1]), s => s with { Value = level });
                 break;
             case Mc1Message.SourceReply or Mc1Message.SourceNotify:
-                UpdateState(SourceKey, s => s with { Value = p[2] });
+                UpdateState(SourceKey, s => s with { Value = payload[2] });
                 break;
-            case Mc1Message.PowerStatusReply or Mc1Message.PowerStatusNotify when p[1] == Mc1Function.Battery && p[2] <= 100:
-                UpdateBattery(new MusicCentreBattery(p[2], p[3] != 0x00));
+            case Mc1Message.PowerStatusReply or Mc1Message.PowerStatusNotify when payload[1] == Mc1Function.Battery && payload[2] <= 100:
+                UpdateBattery(new MusicCentreBattery(payload[2], payload[3] != 0x00));
                 break;
             case Mc1Message.SettingsStatusReply or Mc1Message.SettingsStatusNotify:
-                ApplyStatus(BinaryPrimitives.ReadUInt16BigEndian(p.AsSpan(2)), p);
+                ApplyStatus(BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(2)), payload);
                 break;
             case Mc1Message.SettingsReply or Mc1Message.SettingsNotify:
-                ApplyValue(BinaryPrimitives.ReadUInt16BigEndian(p.AsSpan(2)), p);
+                ApplyValue(BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(2)), payload);
                 break;
         }
     }

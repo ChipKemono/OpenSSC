@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenSSC.Core.Capabilities;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Link;
@@ -64,7 +65,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
             Log.Info($"[{Tag}] protocol reply is {info.Length} bytes: generation {(int)ProtocolInfo.Generation} (channel suggested {(int)Generation})");
         Generation = ProtocolInfo.Generation;
         State = SessionState.ProtocolIdentified;
-        Log.Info($"[{Tag}] protocol generation {(int)Generation}, revision {ProtocolInfo.Revision?.ToString("X8") ?? "n/a"}, table 2 {(ProtocolInfo.Table2Available ? "available" : "unavailable")}");
+        Log.Info($"[{Tag}] protocol generation {(int)Generation}, revision {ProtocolInfo.Revision?.ToString("X8", CultureInfo.InvariantCulture) ?? "n/a"}, table 2 {(ProtocolInfo.Table2Available ? "available" : "unavailable")}");
 
         // D → E: capability lists. Table 2 has its own list on generation 2 only.
         var capabilities = new List<Capability>();

@@ -53,6 +53,7 @@ public sealed class DeviceControlGroupViewModel : FeatureViewModel
     public override void Dispose()
     {
         foreach (var row in Rows) row.Dispose();
+        base.Dispose();
     }
 
     private static FeatureSection SectionOf(ControlArea area) => area switch

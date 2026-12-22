@@ -65,35 +65,35 @@ public sealed partial class ConversationDetectionViewModel : FeatureViewModel
         yield return new(_address.Table, _address.Build(Operation.ExtendedQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (_address.IsCapability(m) && m.HasBytes(6))
+        if (_address.IsCapability(message) && message.HasBytes(6))
         {
             // Durations for short, standard and long (units not documented; probably seconds).
             for (int i = 0; i < 3; i++)
-                Timeouts[i] = new ValueOption((byte)i, $"{ControlValues.ConversationTimeoutName((byte)i)} ({m[3 + i]})");
+                Timeouts[i] = new ValueOption((byte)i, $"{ControlValues.ConversationTimeoutName((byte)i)} ({message[3 + i]})");
         }
-        else if (_address.IsParameter(m) && !(!Context.IsGen2 && m.ByteAt(2) == Gen1PreviewParameter) &&
-                 m.ByteAt(ValueBase) is { } value && OnOff.Decode(value, _coding) is { } on)
+        else if (_address.IsParameter(message) && !(!Context.IsGen2 && message.ByteAt(2) == Gen1PreviewParameter) &&
+                 message.ByteAt(ValueBase) is { } value && OnOff.Decode(value, _coding) is { } on)
         {
-            _lastParameter = m;
+            _lastParameter = message;
             IsOn = on;
             IsAvailable = true;
         }
-        else if (_address.IsExtended(m) && m.HasBytes(ValueBase + 2))
+        else if (_address.IsExtended(message) && message.HasBytes(ValueBase + 2))
         {
-            _lastExtended = m;
+            _lastExtended = message;
             int at = ValueBase;
-            SelectedSensitivity = Sensitivities.Find(m[at]);
-            if (_hasVoiceEmphasisField && m.ByteAt(at + 2) is { } timeout)
+            SelectedSensitivity = Sensitivities.Find(message[at]);
+            if (_hasVoiceEmphasisField && message.ByteAt(at + 2) is { } timeout)
             {
-                VoiceEmphasis = OnOff.Decode(m[at + 1], _coding) ?? false;
+                VoiceEmphasis = OnOff.Decode(message[at + 1], _coding) ?? false;
                 HasVoiceEmphasis = true;
                 SelectedTimeout = Timeouts.Find(timeout);
             }
             else
             {
-                SelectedTimeout = Timeouts.Find(m[at + 1]);
+                SelectedTimeout = Timeouts.Find(message[at + 1]);
             }
             HasDetails = true;
         }

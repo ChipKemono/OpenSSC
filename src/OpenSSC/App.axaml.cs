@@ -98,7 +98,7 @@ public partial class App : Application
 
     private void ShowFlyout(DeviceNotice notice) => _flyout?.ShowNotice(notice);
 
-    private Window ShowMainWindow()
+    private MainWindow ShowMainWindow()
     {
         if (_mainWindow is null)
         {

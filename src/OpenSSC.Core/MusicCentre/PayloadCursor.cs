@@ -29,12 +29,15 @@ internal ref struct PayloadCursor(ReadOnlySpan<byte> payload, int position = 0)
 
     public ReadOnlySpan<byte> Take(int count)
     {
-        if (count > Remaining) throw new IndexOutOfRangeException();
+        if (count > Remaining) throw new MalformedMessageException($"{count} bytes expected at {Position}, {Remaining} left");
         var taken = _payload.Slice(Position, count);
         Position += count;
         return taken;
     }
 }
+
+/// <summary>A message is shorter than its own contents say.</summary>
+internal sealed class MalformedMessageException(string message) : Exception(message);
 
 internal static class PayloadText
 {

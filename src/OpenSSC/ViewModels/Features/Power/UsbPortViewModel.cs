@@ -24,10 +24,10 @@ public sealed partial class UsbPortViewModel : FeatureViewModel
         yield return new(Address.Table, Address.Build(Operation.StatusQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (!Address.IsStatus(m) || !m.HasBytes(3)) return;
-        MoistureDetected = m[2] == SpeakerValues.UsbMoistureDetected;
+        if (!Address.IsStatus(message) || !message.HasBytes(3)) return;
+        MoistureDetected = message[2] == SpeakerValues.UsbMoistureDetected;
         Description = MoistureDetected
             ? "Moisture detected in the USB port. Let it dry before charging."
             : "Dry and ready to charge";

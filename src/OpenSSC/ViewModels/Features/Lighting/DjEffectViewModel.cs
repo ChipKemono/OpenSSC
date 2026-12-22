@@ -58,12 +58,12 @@ public sealed partial class DjEffectViewModel : FeatureViewModel
         yield return new(_address.Table, _address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (_address.IsCapability(m) && m.ByteAt(2) is { } count && count > 0 && m.HasBytes(3 + count))
+        if (_address.IsCapability(message) && message.ByteAt(2) is { } count && count > 0 && message.HasBytes(3 + count))
         {
             // [71, 00, count, effects…, band count, band steps]: offer only the effects the speaker lists.
-            var listed = m.Payload.Skip(3).Take(count).ToHashSet();
+            var listed = message.Payload.Skip(3).Take(count).ToHashSet();
             if (!listed.Any(code => SpeakerValues.DjEffects.Find(code) is not null)) return;
             listed.Add(SpeakerValues.DjOff);
             var keep = SelectedEffect;
@@ -74,25 +74,25 @@ public sealed partial class DjEffectViewModel : FeatureViewModel
                 SelectedEffect = keep is null ? null : Effects.Find(keep.Code) ?? keep;
             });
         }
-        else if (_statusAddress.IsStatus(m) && m.HasBytes(3))
+        else if (_statusAddress.IsStatus(message) && message.HasBytes(3))
         {
             // Availability at offset 2; the variant with reasons lists them from offset 4 (count, codes).
             string? reason = null;
-            if (_statusAddress.SubFunction == 0x03 && m.ByteAt(4) is { } n && n > 0 && m.ByteAt(5) is { } code)
+            if (_statusAddress.SubFunction == 0x03 && message.ByteAt(4) is { } n && n > 0 && message.ByteAt(5) is { } code)
                 reason = SpeakerValues.PartyDisabledReason(code);
-            ApplyAvailability(m[2], reason is null ? "DJ effects can't be used right now" : $"Unavailable while {reason} is on");
+            ApplyAvailability(message[2], reason is null ? "DJ effects can't be used right now" : $"Unavailable while {reason} is on");
             if (!IsEnabled) IsPadActive = false;
         }
-        else if (_address.IsParameter(m) && m.ByteAt(2) is { } effectCode)
+        else if (_address.IsParameter(message) && message.ByteAt(2) is { } effectCode)
         {
-            _last = m;
+            _last = message;
             var effect = Effects.Find(effectCode);
             if (effect is null)
             {
                 effect = new ValueOption(effectCode, SpeakerValues.DjEffects.LabelFor(effectCode));
                 Effects.Add(effect);
             }
-            if (_address.IsNotification(m) && SelectedEffect is not null && SelectedEffect.Code != effectCode)
+            if (_address.IsNotification(message) && SelectedEffect is not null && SelectedEffect.Code != effectCode)
                 RaiseModeChanged(Glyphs.MusicNote, effectCode == SpeakerValues.DjOff ? "DJ effects off" : $"DJ · {effect.Label}");
             SelectedEffect = effect;
             IsAvailable = true;

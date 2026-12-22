@@ -1,3 +1,4 @@
+using System.Globalization;
 // Developer probe: sends raw messages on a paired device's Sony control channel and prints every reply.
 //
 //   dotnet run --project tools/Probe -- "<device name>" <table>:<hex payload> ... [waitN]
@@ -82,7 +83,7 @@ foreach (var argument in args.Skip(listen || tried is not null ? 2 : 1))
 {
     if (argument.StartsWith("wait", StringComparison.OrdinalIgnoreCase))
     {
-        int seconds = int.Parse(argument[4..]);
+        int seconds = int.Parse(argument[4..], CultureInfo.InvariantCulture);
         Console.WriteLine($"-- waiting {seconds}s");
         await Task.Delay(seconds * 1000);
         continue;

@@ -10,6 +10,8 @@ public sealed partial class AppSettings : ObservableObject
     private static readonly string DefaultPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenSSC", "settings.json");
 
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
     private readonly string? _path;
     private bool _loading;
 
@@ -87,7 +89,7 @@ public sealed partial class AppSettings : ObservableObject
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var data = new Data(ConnectionFlyouts, ModeFlyouts, BatteryFlyouts, FastPairPopups, LogProtocolTraffic, FastPairModels);
-            File.WriteAllText(_path, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(_path, JsonSerializer.Serialize(data, Json));
         }
         catch (Exception ex)
         {

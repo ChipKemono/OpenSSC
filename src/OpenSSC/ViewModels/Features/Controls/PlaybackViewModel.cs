@@ -51,24 +51,24 @@ public sealed partial class PlaybackViewModel : FeatureViewModel
         yield return new(_transportAddress.Table, _transportAddress.Build(Operation.StatusQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (m.Table == ControlTable.Table1 && m.Id == _volumeAddress.IdOf(Operation.CapabilityReply) && m.SubFunction is 0x20 or 0x30 && m.HasBytes(3))
+        if (message.Table == ControlTable.Table1 && message.Id == _volumeAddress.IdOf(Operation.CapabilityReply) && message.SubFunction is 0x20 or 0x30 && message.HasBytes(3))
         {
-            if (m[2] > 0) VolumeMaximum = m[2];
+            if (message[2] > 0) VolumeMaximum = message[2];
         }
-        else if (_volumeAddress.IsParameter(m) && m.HasBytes(3))
+        else if (_volumeAddress.IsParameter(message) && message.HasBytes(3))
         {
-            _lastVolume = m;
-            Volume = Math.Min(m[2], VolumeMaximum);
-            HasMute = _withMute && m.HasBytes(4);
-            if (HasMute) IsMuted = m[3] == 0x01;
+            _lastVolume = message;
+            Volume = Math.Min(message[2], VolumeMaximum);
+            HasMute = _withMute && message.HasBytes(4);
+            if (HasMute) IsMuted = message[3] == 0x01;
             HasVolume = IsAvailable = true;
         }
-        else if (_transportAddress.IsStatus(m) && m.HasBytes(3) && m[2] <= 0x03)
+        else if (_transportAddress.IsStatus(message) && message.HasBytes(3) && message[2] <= 0x03)
         {
-            IsPlaying = m[2] == 0x01;
-            PlaybackText = ControlValues.PlaybackStateName(m[2]);
+            IsPlaying = message[2] == 0x01;
+            PlaybackText = ControlValues.PlaybackStateName(message[2]);
             HasTransport = IsAvailable = true;
         }
     }

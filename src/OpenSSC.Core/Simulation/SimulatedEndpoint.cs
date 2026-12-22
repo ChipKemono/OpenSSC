@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenSSC.Core.Catalog;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Transport;
@@ -14,7 +15,7 @@ public sealed class SimulatedEndpoint : IDeviceEndpoint
         Name = name;
         Device = device;
         Model = ModelCatalog.Match(name);
-        Address = address ?? "00:00:5E:00:53:" + ((uint)name.GetHashCode() % 256).ToString("X2");
+        Address = address ?? "00:00:5E:00:53:" + ((uint)name.GetHashCode() % 256).ToString("X2", CultureInfo.InvariantCulture);
         Id = $"simulated:{name}";
         _isConnected = connected;
     }

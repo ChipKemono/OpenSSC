@@ -33,20 +33,20 @@ public sealed partial class BassLevelViewModel : FeatureViewModel
         yield return new(_address.Table, _address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (_address.IsCapability(m) && m.HasBytes(4))
+        if (_address.IsCapability(message) && message.HasBytes(4))
         {
-            int min = unchecked((sbyte)m[2]), max = unchecked((sbyte)m[3]);
+            int min = unchecked((sbyte)message[2]), max = unchecked((sbyte)message[3]);
             if (min < max)
             {
                 Minimum = min;
                 Maximum = max;
             }
         }
-        else if (_address.IsParameter(m) && m.HasBytes(3))
+        else if (_address.IsParameter(message) && message.HasBytes(3))
         {
-            Level = Math.Clamp(unchecked((sbyte)m[2]), Minimum, Maximum);
+            Level = Math.Clamp(unchecked((sbyte)message[2]), Minimum, Maximum);
             IsAvailable = true;
         }
     }

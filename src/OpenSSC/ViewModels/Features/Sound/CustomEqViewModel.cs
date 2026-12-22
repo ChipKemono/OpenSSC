@@ -37,25 +37,25 @@ public sealed partial class CustomEqViewModel : FeatureViewModel
         yield return new(a.Table, a.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
         var a = CustomEqCodec.Address;
-        if (CustomEqCodec.DecodeCapability(m) is { } shape)
+        if (CustomEqCodec.DecodeCapability(message) is { } shape)
         {
             _steps = shape.Steps;
             EnsureBands(shape.Bands);
         }
-        else if (CustomEqCodec.DecodeBandLabels(m) is { } labels)
+        else if (CustomEqCodec.DecodeBandLabels(message) is { } labels)
         {
             _labels = labels;
             EnsureBands(labels.Length);
             for (int i = 0; i < Bands.Count && i < labels.Length; i++) Bands[i].Label = labels[i];
         }
-        else if (a.IsStatus(m) && m.HasBytes(3))
+        else if (a.IsStatus(message) && message.HasBytes(3))
         {
-            ApplyAvailability(m[2], "Choose the Custom sound mode to adjust these bands");
+            ApplyAvailability(message[2], "Choose the Custom sound mode to adjust these bands");
         }
-        else if (CustomEqCodec.DecodeBands(m) is { Length: > 0 } steps)
+        else if (CustomEqCodec.DecodeBands(message) is { Length: > 0 } steps)
         {
             EnsureBands(steps.Length);
             for (int i = 0; i < Bands.Count; i++) Bands[i].SetSilently(steps[i] - Centre);

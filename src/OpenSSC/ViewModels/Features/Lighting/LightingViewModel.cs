@@ -35,25 +35,25 @@ public sealed partial class LightingViewModel : FeatureViewModel
         yield return new(Address.Table, Address.Build(Operation.ParameterQuery));
     }
 
-    protected override void OnMessage(ProtocolMessage m)
+    protected override void OnMessage(ProtocolMessage message)
     {
-        if (Address.IsCapability(m) && m.HasBytes(3) && m.HasBytes(3 + m[2]))
+        if (Address.IsCapability(message) && message.HasBytes(3) && message.HasBytes(3 + message[2]))
         {
-            var supported = m.Payload.Skip(3).Take(m[2]).Where(code => code != SpeakerValues.LightsOff).ToList();
+            var supported = message.Payload.Skip(3).Take(message[2]).Where(code => code != SpeakerValues.LightsOff).ToList();
             if (supported.Count == 0) return;
             var keep = SelectedMode?.Code;
             Modes.Clear();
             foreach (var code in supported) Modes.Add(SpeakerValues.LightingModes.Find(code) ?? new ValueOption(code, $"Mode {code}"));
             SelectedMode = keep is { } k ? Modes.Find(k) : null;
         }
-        else if (Address.IsStatus(m) && m.HasBytes(3))
+        else if (Address.IsStatus(message) && message.HasBytes(3))
         {
-            ApplyAvailability(m[2]);
+            ApplyAvailability(message[2]);
         }
-        else if (Address.IsParameter(m) && m.HasBytes(3))
+        else if (Address.IsParameter(message) && message.HasBytes(3))
         {
             byte previous = IsAvailable ? (LightsOn ? SelectedMode?.Code ?? 0 : (byte)0) : (byte)0xFF;
-            byte mode = m[2];
+            byte mode = message[2];
             LightsOn = mode != SpeakerValues.LightsOff;
             if (LightsOn)
             {
@@ -68,7 +68,7 @@ public sealed partial class LightingViewModel : FeatureViewModel
             }
             IsAvailable = true;
 
-            if (Address.IsNotification(m) && previous != 0xFF && previous != mode)
+            if (Address.IsNotification(message) && previous != 0xFF && previous != mode)
                 RaiseModeChanged(Glyphs.Lightbulb, LightsOn ? $"Lights · {SelectedMode?.Label}" : "Lights off");
         }
     }
