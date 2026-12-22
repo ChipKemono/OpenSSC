@@ -17,6 +17,9 @@ namespace OpenSSC.Core.Sessions;
 public sealed class DeviceSession : IDeviceChannel, IDeviceSession
 {
     private readonly FrameLink _link;
+    /// <summary>What a device-information query asks for.</summary>
+    private const byte ModelName = 0x01, FirmwareVersion = 0x02, SeriesAndColour = 0x03;
+
     private readonly SessionOptions _options;
     private readonly List<PendingRequest> _pending = [];
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -97,10 +100,10 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
             : $"[{Tag}] no capability list; features will be probed");
 
         // E → F: identity. Feature state is read by the features themselves once they exist.
-        string? model = await RequestTextAsync(0x01, cancellationToken).ConfigureAwait(false);
-        string? firmware = await RequestTextAsync(0x02, cancellationToken).ConfigureAwait(false);
-        var series = await AskAsync(ControlTable.Table1, [DeviceInfoQuery, 0x03],
-            m => m.Id == DeviceInfoReply && m.SubFunction == 0x03, TimeSpan.FromSeconds(1.5), cancellationToken).ConfigureAwait(false);
+        string? model = await RequestTextAsync(ModelName, cancellationToken).ConfigureAwait(false);
+        string? firmware = await RequestTextAsync(FirmwareVersion, cancellationToken).ConfigureAwait(false);
+        var series = await AskAsync(ControlTable.Table1, [DeviceInfoQuery, SeriesAndColour],
+            m => m.Id == DeviceInfoReply && m.SubFunction == SeriesAndColour, TimeSpan.FromSeconds(1.5), cancellationToken).ConfigureAwait(false);
         Identity = new DeviceIdentity(model, firmware, series?.ByteAt(2), series?.ByteAt(3));
         Log.Info($"[{Tag}] model \"{model}\", firmware \"{firmware}\"");
 

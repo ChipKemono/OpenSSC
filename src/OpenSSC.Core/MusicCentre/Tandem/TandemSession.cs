@@ -19,6 +19,7 @@ public sealed class TandemSession : MusicCentreSession
 
     private const string VolumeKey = "volume", SubwooferKey = "subwoofer", RearKey = "rear", MuteKey = "mute", SourceKey = "source";
     private const byte LanguageEnglish = 0x01;
+    private const byte ModelName = 0x00, FirmwareVersion = 0x01, ColourInfo = 0x03;
     private const byte VolumeDown = 0x00, VolumeUp = 0x01, VolumeDirect = 0x02;
 
     private const byte BluetoothSource = 0x0B;
@@ -637,9 +638,9 @@ public sealed class TandemSession : MusicCentreSession
                 case TandemMessage.SoundCapability when p[1] == SoundType.Mute: MuteIsDirect = p[2] == 0x01; break;
                 case TandemMessage.SoundCapability: Sound.Add(p); break;
                 case TandemMessage.SystemCapability: System.Add(p); break;
-                case TandemMessage.GeneralInfo when p[1] == 0x00: Model = new PayloadCursor(p, 2).Text(); break;
-                case TandemMessage.GeneralInfo when p[1] == 0x01: Firmware = new PayloadCursor(p, 2).Text(); break;
-                case TandemMessage.GeneralInfo when p[1] == 0x03: Colour = p[2]; break;
+                case TandemMessage.GeneralInfo when p[1] == ModelName: Model = new PayloadCursor(p, 2).Text(); break;
+                case TandemMessage.GeneralInfo when p[1] == FirmwareVersion: Firmware = new PayloadCursor(p, 2).Text(); break;
+                case TandemMessage.GeneralInfo when p[1] == ColourInfo: Colour = p[2]; break;
                 case TandemMessage.CommonInfo when p[1] == 0x00: HasBattery |= p.AsSpan(3).Contains((byte)0x03); break;
                 case TandemMessage.CommonInfo when p[1] == 0x03: HasBattery |= p[2] > 0; break;
                 case TandemMessage.Rename when p[1] == 0x00: AddSourceNames(p); break;

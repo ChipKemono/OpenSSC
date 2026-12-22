@@ -116,6 +116,8 @@ Confirmed on a ULT FIELD 7, where public descriptions were incomplete:
 - The custom equaliser (sub-function `0x31`) has 7 bands (63 Hz to 16 kHz) and 21 steps, and is only available while Custom is selected.
 - The speaker closes the settings channel when another app (such as Sound Connect on a phone) takes it. OpenSSC reconnects automatically, backing off to once a minute.
 
+OpenSSC is in English only. Its text is in the code, not in resource files.
+
 ## Project layout
 
 ```

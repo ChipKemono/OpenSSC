@@ -17,6 +17,7 @@ namespace OpenSSC.Core.MusicCentre.Mc1;
 public sealed class Mc1Session : MusicCentreSession
 {
     private const byte HostClock = 0x00, HostLanguage = 0x01, LanguageEnglish = 0x01;
+    private const byte ModelName = 0x00, FirmwareVersion = 0x01, Colour = 0x03;
     private const byte VolumeUp = 0x00, VolumeDown = 0x01;
     private const string SourceKey = "source";
 
@@ -55,9 +56,9 @@ public sealed class Mc1Session : MusicCentreSession
         _version = Read(protocol, p => new PayloadCursor(p, 2).UInt32(), 0u);
 
         byte[] wantedHostInfo = Read(await QueryAsync(Mc1Message.CapabilityQuery, 0x00, ct).ConfigureAwait(false), ReadHostInfoRequest, []);
-        string? model = await QueryTextAsync(0x00, ct).ConfigureAwait(false);
-        string? firmware = await QueryTextAsync(0x01, ct).ConfigureAwait(false);
-        var colour = await QueryAsync(Mc1Message.DeviceInfoQuery, 0x03, ct).ConfigureAwait(false);
+        string? model = await QueryTextAsync(ModelName, ct).ConfigureAwait(false);
+        string? firmware = await QueryTextAsync(FirmwareVersion, ct).ConfigureAwait(false);
+        var colour = await QueryAsync(Mc1Message.DeviceInfoQuery, Colour, ct).ConfigureAwait(false);
         Identity = new DeviceIdentity(model, firmware, null, colour?.ElementAtOrDefault(2));
 
         var functions = ReadList(await QueryAsync(Mc1Message.FunctionsQuery, 0x00, ct).ConfigureAwait(false));

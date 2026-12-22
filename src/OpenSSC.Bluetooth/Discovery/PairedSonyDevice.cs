@@ -9,8 +9,9 @@ namespace OpenSSC.Bluetooth.Discovery;
 
 /// <summary>
 /// A Sony device paired with this PC's Bluetooth adapter. Usually a Bluetooth Classic device,
-/// optionally with an LE counterpart (Windows lists some dual-mode devices twice); LE-only devices
-/// are supported too. Opens the control channel over RFCOMM, falling back to GATT or, for Music Centre
+/// optionally with an LE counterpart (Windows lists some dual-mode devices twice). A device paired only
+/// over LE is listed, but OpenSSC doesn't connect to it by itself: it shows as connected once Windows or
+/// another app has opened the link. Opens the control channel over RFCOMM, falling back to GATT or, for Music Centre
 /// devices that open the channel themselves, to the one the device opened.
 /// </summary>
 public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
