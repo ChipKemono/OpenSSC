@@ -21,7 +21,7 @@ OpenSSC (app)            Avalonia views, view-models, app services
 | `Messages/` | `ProtocolMessage`, operation offsets (spec §4.3), function-group IDs, and `SettingAddress`, which builds and recognises every message for one setting |
 | `Capabilities/` | Parsing capability lists and naming every capability ID (spec §5.1) |
 | `Values/` | Codes and their labels: codecs, presets, key functions, languages and so on (spec §5.2 to §5.11) |
-| `Codecs/` | Encoders and decoders for structured messages: battery, noise control, equaliser, host list, general settings |
+| `Codecs/` | Encoders and decoders for structured messages: battery, noise control, equaliser, host list, general settings, codec and upscaling status, and the questions a device asks |
 | `Sessions/DeviceSession.cs` | One protocol session: the handshake from "bearer open" to "operational" (spec §6.1) |
 | `MusicCentre/` | The two protocols of older devices, Tandem and MC1, behind one `MusicCentreSession` (see below) |
 | `Devices/DeviceConnection.cs` | Keeps a session open while the Bluetooth link is up, with retries and back-off |
@@ -53,7 +53,14 @@ OpenSSC (app)            Avalonia views, view-models, app services
 3. When the device's Bluetooth link is up, `DeviceConnection` opens the control channel (`IDeviceEndpoint.OpenControlTransportAsync`) and runs `DeviceSession.InitializeAsync`: protocol information, capability lists, model and firmware.
 4. `DeviceViewModel` asks `FeatureCatalog` which cards this device gets, based on its capabilities, and sends each card's initial queries.
 5. Every message from the device is routed to the header (battery, codec) and then to every card. A card shows itself (`IsAvailable`) once it has a value.
-6. When you change a control, the card sends a set message. The device answers with a notification, and the card updates from that, so the screen always shows what the device reports.
+6. When you change a control, the card sends a set message. The device answers with a notification, and the card updates from that, so the screen always shows what the device reports. If the device doesn't confirm the change, the card says so and asks for the current value (`FeatureViewModel.SendAsync`).
+
+### When the connection fails
+
+- `FrameLink` sends a message again until the device acknowledges it. Two messages in a row without an answer, or a write that hangs, close the channel.
+- `DeviceConnection` then connects again after 3 seconds, and waits longer each time. The delay starts afresh only when a session has lasted a minute, when the user presses **Try again**, or when Bluetooth reconnects. So OpenSSC gives way to an app on the phone that wants the channel.
+- What the user reads comes from `SessionException` and `ControlChannelException`. The text of any other exception goes to the log only.
+- `FeatureContext.SessionEnded` is cancelled when the session ends. Pass it to every dialog a card opens, so that no question stays open for a device that has gone.
 
 ## Music Centre devices
 
@@ -68,7 +75,9 @@ To support a new kind of setting, add a `ControlKind`, map to it in `TandemSetti
 
 ## Threading
 
-Everything in the app runs on the UI thread. Transports and the frame link raise events on background threads; `DeviceConnection` posts them to the `SynchronizationContext` it was created on, so view-models never need locks. Sliders write through a `Debouncer` so dragging sends one message when you stop.
+Everything in the app runs on the UI thread. Transports and the frame link raise events on background threads; `DeviceConnection` posts them to the `SynchronizationContext` it was created on, so view-models never need locks. `TandemSession` and `Mc1Session` keep state that the read loop and the UI both use, so they guard it with a lock and hand out copies. Sliders write through a `Debouncer` so dragging sends one message when you stop, and a report from the device doesn't move a slider that still has something to send.
+
+Every wait and time limit uses `SessionOptions.Time` (a `TimeProvider`), never `Task.Delay` on its own, so tests can move the clock.
 
 ## Two rules every card follows
 
@@ -78,7 +87,7 @@ Everything in the app runs on the UI thread. Transports and the frame link raise
 
 ## Adding a control
 
-**A simple on/off or list setting** needs no code. Add a `SettingDefinition` to `ViewModels/Features/Generic/SettingDefinitions.cs`:
+**A simple on/off or list setting** needs no new class. Add a `SettingDefinition` to `ViewModels/Features/Generic/SettingDefinitions.cs`, and a row with its literal bytes to `SettingDefinitionTests`, which fails without one:
 
 ```csharp
 new()
@@ -101,12 +110,20 @@ Set `Options` for a list, `ValueOffset` if the value isn't at offset 2, `Coding`
 3. Add `Views/Features/<Name>View.axaml` with an `FASettingsExpander` as its content, and a code-behind deriving from `FeatureView`.
 4. Map the view-model to the view in `Views/DevicePageView.axaml`.
 5. Register it in `FeatureCatalog.Create`, and list its capability IDs in `FeatureCatalog.IsHandled`.
-6. Add the setting to a profile in `SimulatedProfiles` and a test in `tests/OpenSSC.App.Tests/FeatureTests.cs`.
+6. Add a test with the literal bytes in `tests/OpenSSC.App.Tests/SoundConnect`, and the setting to a profile in `SimulatedProfiles`.
+
+The [protocol list](audit/PROTOCOLS.md) shows every message and the tests that cover it.
 
 ## Testing without hardware
 
+No test uses Bluetooth. There are two kinds of fake device.
+
 `SimulatedDevice` answers queries from a reply table and turns any set into a stored value plus a notification, like a real device. `SimulatedProfiles` has the demo devices: generation-2 over-ear headphones, earbuds and a ULT speaker, generation-1 headphones, and three Music Centre devices from `SimulatedMusicCentre` (two Tandem versions and MC1). Those write their messages byte by byte instead of using the session's code, so the tests compare two readings of the protocol.
+
+`ScriptedTransport` in `tests/Shared` does exactly what one test tells it: answer, stay silent, split or damage a message, hang, close. With `ManualClock`, which moves only when the test says so, time limits and retries are tested in no time at all. `CardBench` does the same for a single card, and compares every message it sends with literal bytes.
 
 - `tests/OpenSSC.Core.Tests` covers framing, codecs, capability parsing, the session handshake, retransmission and reconnection.
 - `tests/OpenSSC.App.Tests` drives the real view-models against the simulator, and renders every page of the demo devices headlessly. That test fails on any XAML binding error and writes PNG snapshots to `tests/OpenSSC.App.Tests/snapshots/`.
 - `OpenSSC --demo` runs the full app with the simulated devices.
+- `tools/Test-Coverage.ps1` prints the coverage of both projects together, and `tools/Measure-App.ps1` measures start-up, memory and idle CPU in demo mode.
+- `.github/workflows/build.yml` builds with warnings as errors and runs the tests. The analyser rules that are off, and why, are in `.editorconfig`.
