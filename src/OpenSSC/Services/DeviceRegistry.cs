@@ -94,7 +94,8 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
     {
         if (Devices.Any(d => d.Id == endpoint.Id)) return;
         var device = new DeviceViewModel(endpoint, _services);
-        device.Notice += (d, n) => Notice?.Invoke(d, n);
+        // With one device it's clear which one a flyout is about.
+        device.Notice += (d, n) => Notice?.Invoke(d, Devices.Any(other => other != d && other.IsConnected) ? n.Naming(d.Name) : n);
         device.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DeviceViewModel.NeedsQuietRadio)) UpdateQuietRadio();

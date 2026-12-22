@@ -96,10 +96,20 @@ public class DeviceSessionTests
     public async Task NoCapabilityListOrIdentity_StillBecomesOperational()
     {
         Answer(("0C:0000", "01000200"));
+        var answer = _device.Script!;
+        var capabilities = new TaskCompletionSource<Task>();
+        _device.Script = (device, frame) =>
+        {
+            // From here on nothing is answered. The answered question before it waited for the same time.
+            if (Convert.ToHexString(frame.Payload) == "0600") capabilities.TrySetResult(_clock.NextArmedAsync(Reply));
+            answer(device, frame);
+        };
         await using var session = Session();
         var ready = session.InitializeAsync(Ct);
         await _clock.PassAsync(Settle);
-        foreach (var wait in new[] { Reply, Reply, Reply, TimeSpan.FromSeconds(1.5) }) await _clock.PassAsync(wait);
+        await (await capabilities.Task);
+        _clock.Advance(Reply);
+        foreach (var wait in new[] { Reply, Reply, TimeSpan.FromSeconds(1.5) }) await _clock.PassAsync(wait);
         await ready;
         Assert.False(session.Capabilities.IsKnown);
         Assert.Equal(new DeviceIdentity(null, null, null, null), session.Identity);

@@ -39,6 +39,16 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     private DeviceSession? _session;
     private MusicCentreSession? _musicCentre;
 
+    /// <summary>
+    /// The user has been told that the device is connected, and not yet that it has gone. The control
+    /// channel can come and go in between, when a phone app takes it for a while; that isn't news.
+    /// </summary>
+    private bool _isAnnounced;
+
+    /// <summary>The tab the user chose. It comes back after a reconnect.</summary>
+    private FeatureSection? _chosenSection;
+    private bool _isUpdatingSections;
+
     public DeviceViewModel(IDeviceEndpoint endpoint, DeviceServices services, DeviceConnectionOptions? options = null)
     {
         Endpoint = endpoint;
@@ -48,14 +58,15 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         Battery = new BatteryViewModel(RaiseNotice);
         _connection = new DeviceConnection(endpoint, options);
         _connection.StateChanged += OnConnectionStateChanged;
-        _connection.SessionReady += session => _ = session switch
+        _connection.ChannelOpened += opened => NeedsQuietRadio = opened.Protocol != ControlProtocol.SoundConnect;
+        _connection.SessionReady += session => (session switch
         {
             DeviceSession soundConnect => OnSessionReadyAsync(soundConnect),
             MusicCentreSession musicCentre => OnMusicCentreReadyAsync(musicCentre),
             _ => Task.CompletedTask,
-        };
+        }).LogFailure($"[{Name}] reading the device's settings");
         _connection.MessageReceived += OnMessage;
-        endpoint.NameChanged += (_, _) => Post(() => Name = endpoint.Name);
+        endpoint.NameChanged += OnNameChanged;
     }
 
     public IDeviceEndpoint Endpoint { get; }
@@ -91,8 +102,9 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] private bool _isLoadingFeatures;
 
     /// <summary>
-    /// True while a Music Centre session is open. An HT-MT300 lost its Bluetooth link within a minute
-    /// when the PC was also scanning for Fast Pair adverts, so scanning pauses meanwhile.
+    /// True from when a Music Centre device's channel opens until the device disconnects. An HT-MT300
+    /// lost its Bluetooth link within a minute when the PC was also scanning for Fast Pair adverts, so
+    /// scanning pauses meanwhile, also between attempts to reconnect.
     /// </summary>
     [ObservableProperty] private bool _needsQuietRadio;
 
@@ -129,15 +141,16 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     private void OnConnectionStateChanged(ConnectionState previous, ConnectionState state)
     {
         // Clear the cards before announcing the new state, so nothing shows stale controls.
-        if (state != ConnectionState.Connected)
-        {
-            TearDownFeatures();
-            NeedsQuietRadio = false;
-        }
+        if (state != ConnectionState.Connected) TearDownFeatures();
+        bool hasGone = state == ConnectionState.Disconnected && !Endpoint.IsConnected;
+        if (hasGone) NeedsQuietRadio = false;
         ErrorMessage = _connection.ErrorMessage;
         State = state;
-        if (previous == ConnectionState.Connected && state == ConnectionState.Disconnected)
+        if (hasGone && _isAnnounced)
+        {
+            _isAnnounced = false;
             RaiseNotice(new DeviceNotice(NoticeKind.Disconnected, Glyph, Text: "Disconnected"));
+        }
     }
 
     private async Task OnSessionReadyAsync(DeviceSession session)
@@ -158,7 +171,8 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         // Header first, then each card's queries. Replies arrive through OnMessage.
         await LoadAsync(async () =>
         {
-            var queries = BatteryViewModel.Queries(context).Concat(HeaderQueries(context)).Concat(_features.SelectMany(f => f.InitialQueries()));
+            // Listed up front: the cards go away if the session ends meanwhile.
+            var queries = BatteryViewModel.Queries(context).Concat(HeaderQueries(context)).Concat(_features.SelectMany(f => f.InitialQueries())).ToArray();
             foreach (var query in queries)
             {
                 if (ct.IsCancellationRequested || !session.IsOpen) return;
@@ -181,7 +195,6 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         bool isRestart = ReferenceEquals(_musicCentre, session);
         TearDownFeatures();
         _musicCentre = session;
-        NeedsQuietRadio = true;
         _sessionCts = new CancellationTokenSource();
         var ct = _sessionCts.Token;
         ReportedModel = session.Identity.ModelName;
@@ -212,7 +225,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
             });
             session.Restarted += () => Post(() =>
             {
-                if (ReferenceEquals(_musicCentre, session)) _ = OnMusicCentreReadyAsync(session);
+                if (ReferenceEquals(_musicCentre, session)) OnMusicCentreReadyAsync(session).LogFailure($"[{Name}] reading the device's settings again");
             });
         }
 
@@ -220,31 +233,35 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         {
             await session.RefreshBatteryAsync(ct);
             await session.RefreshAsync(ct);
-        }, ct, announce: !isRestart);
+        }, ct);
 
         await PollBatteryAsync(() => session.RefreshBatteryAsync(ct), ct);
     }
 
-    /// <summary>Reads the device's state, then shows the "connected" flyout.</summary>
-    private async Task LoadAsync(Func<Task> readState, CancellationToken ct, bool announce = true)
+    /// <summary>Reads the device's state, then shows the "connected" flyout if the user doesn't know yet.</summary>
+    private async Task LoadAsync(Func<Task> readState, CancellationToken ct)
     {
         IsLoadingFeatures = true;
         var firstBattery = new TaskCompletionSource();
         Battery.FirstReading += OnFirstBattery;
         try
         {
-            await readState();
+            try { await readState(); }
+            finally
+            {
+                // After a tear-down, the flag belongs to whatever came next.
+                if (!ct.IsCancellationRequested) IsLoadingFeatures = false;
+            }
+
+            // Show the "connected" flyout once the battery level is known, or after a few seconds.
+            if (!_isAnnounced) await Task.WhenAny(firstBattery.Task, Task.Delay(TimeSpan.FromSeconds(3), _time, ct));
         }
         finally
         {
-            // After a tear-down, the flag belongs to whatever came next.
-            if (!ct.IsCancellationRequested) IsLoadingFeatures = false;
+            Battery.FirstReading -= OnFirstBattery;
         }
-
-        // Show the "connected" flyout once the battery level is known, or after a few seconds.
-        await Task.WhenAny(firstBattery.Task, Task.Delay(TimeSpan.FromSeconds(3), _time, CancellationToken.None));
-        Battery.FirstReading -= OnFirstBattery;
-        if (!announce || ct.IsCancellationRequested || State != ConnectionState.Connected) return;
+        if (_isAnnounced || ct.IsCancellationRequested || State != ConnectionState.Connected) return;
+        _isAnnounced = true;
         RaiseNotice(Battery.PrimaryLevel is { } level
             ? new DeviceNotice(NoticeKind.Connected, Glyph, Progress: level, Value: $"{level}%")
             : new DeviceNotice(NoticeKind.Connected, Glyph, Text: "Connected"));
@@ -279,6 +296,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     private void TearDownFeatures()
     {
         _sessionCts?.Cancel();
+        _sessionCts?.Dispose();
         _sessionCts = null;
         _session = null;
         _musicCentre = null;
@@ -290,8 +308,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         }
         _features.Clear();
         _sectionsByKind.Clear();
-        Sections.Clear();
-        SelectedSection = null;
+        UpdateSections([]);
         Battery.Reset();
         Codec = null;
         UpscalingText = null;
@@ -311,15 +328,36 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         if (e.PropertyName == nameof(FeatureViewModel.IsAvailable)) RefreshSections();
     }
 
-    /// <summary>Shows the tabs that have something to show, keeping the selected tab where possible.</summary>
+    /// <summary>
+    /// Shows the tabs that have something to show. The tab the user chose stays selected, or comes back
+    /// as soon as it has something to show; until they choose one, a page that is still loading shows
+    /// the first.
+    /// </summary>
     private void RefreshSections()
     {
         var visible = _sectionsByKind.Values.Where(s => s.HasVisibleFeatures).OrderBy(s => s.Section).ToList();
-        if (visible.SequenceEqual(Sections)) return;
-        var selected = SelectedSection;
-        Sections.Clear();
-        foreach (var section in visible) Sections.Add(section);
-        SelectedSection = selected is not null && Sections.Contains(selected) ? selected : Sections.FirstOrDefault();
+        if (!visible.SequenceEqual(Sections)) UpdateSections(visible);
+    }
+
+    private void UpdateSections(IReadOnlyList<FeatureSectionViewModel> visible)
+    {
+        var wanted = _chosenSection ?? (IsLoadingFeatures ? null : SelectedSection?.Section);
+        _isUpdatingSections = true;
+        try
+        {
+            Sections.Clear();
+            foreach (var section in visible) Sections.Add(section);
+            SelectedSection = visible.FirstOrDefault(s => s.Section == wanted) ?? (visible is [var first, ..] ? first : null);
+        }
+        finally
+        {
+            _isUpdatingSections = false;
+        }
+    }
+
+    partial void OnSelectedSectionChanged(FeatureSectionViewModel? value)
+    {
+        if (!_isUpdatingSections && value is not null) _chosenSection = value.Section;
     }
 
     // ------------------------------------------------------------------ messages
@@ -430,6 +468,8 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
 
     private void RaiseNotice(DeviceNotice notice) => Notice?.Invoke(this, notice);
 
+    private void OnNameChanged(object? sender, EventArgs e) => Post(() => Name = Endpoint.Name);
+
     /// <summary>Runs <paramref name="action"/> on the UI thread (endpoint events arrive on Bluetooth threads).</summary>
     private void Post(Action action)
     {
@@ -439,6 +479,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Endpoint.NameChanged -= OnNameChanged;
         TearDownFeatures();
         await _connection.DisposeAsync();
     }

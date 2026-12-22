@@ -33,6 +33,7 @@ public sealed partial class BatteryViewModel : ObservableObject
     private readonly HashSet<int> _lowNotified = new();
     private readonly Action<DeviceNotice> _raiseNotice;
     private BatteryItemViewModel? _single, _left, _right, _case;
+    private bool _hadReading;
 
     public BatteryViewModel(Action<DeviceNotice> raiseNotice) => _raiseNotice = raiseNotice;
 
@@ -53,6 +54,7 @@ public sealed partial class BatteryViewModel : ObservableObject
         Items.Clear();
         _single = _left = _right = _case = null;
         _lowNotified.Clear();
+        _hadReading = false;
         PrimaryLevel = null;
         IsCharging = false;
         OnPropertyChanged(nameof(HasReading));
@@ -90,7 +92,6 @@ public sealed partial class BatteryViewModel : ObservableObject
     public bool Apply(ProtocolMessage m, ProtocolGeneration generation)
     {
         if (BatteryCodec.Decode(m, generation) is not { } reading) return false;
-        bool first = !HasReading;
         switch (reading.Kind)
         {
             case BatteryKind.Single:
@@ -104,16 +105,15 @@ public sealed partial class BatteryViewModel : ObservableObject
                 Update(ref _case, "Case", reading.Primary);
                 break;
         }
-        UpdatePrimary(first);
+        UpdatePrimary();
         return true;
     }
 
     /// <summary>Applies a reading from a Music Centre device.</summary>
     public void Apply(MusicCentreBattery reading)
     {
-        bool first = !HasReading;
         Update(ref _single, "Battery", new BatteryLevel(reading.Percent, reading.IsCharging ? ChargingState.Charging : ChargingState.NotCharging));
-        UpdatePrimary(first);
+        UpdatePrimary();
     }
 
     private void Update(ref BatteryItemViewModel? item, string label, BatteryLevel? level)
@@ -132,10 +132,19 @@ public sealed partial class BatteryViewModel : ObservableObject
     }
 
     /// <summary>The level that matters for notices: the device, or the lower earbud.</summary>
-    private void UpdatePrimary(bool first)
+    private void UpdatePrimary()
     {
         var known = new[] { _single, _left, _right }.Where(i => i is { IsUnknown: false }).Cast<BatteryItemViewModel>().ToList();
-        if (known.Count == 0) return;
+        if (known.Count == 0)
+        {
+            // Both earbuds are in the case or out of range: the last level is no longer true.
+            PrimaryLevel = null;
+            IsCharging = false;
+            OnPropertyChanged(nameof(HasReading));
+            return;
+        }
+        bool first = !_hadReading;
+        _hadReading = true;
         var lowest = known.MinBy(i => i.Level)!;
         bool wasCharging = IsCharging;
         PrimaryLevel = lowest.Level;
