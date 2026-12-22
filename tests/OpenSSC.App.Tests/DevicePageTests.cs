@@ -189,16 +189,22 @@ public class DevicePageTests
     [Fact]
     public Task FlyoutsNameTheDeviceWhenAnotherIsConnected() => SingleThreadContext.RunAsync(async () =>
     {
-        var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true);
+        var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true, FastConnection);
         var notices = new List<(DeviceViewModel Device, DeviceNotice Notice)>();
         registry.Notice += (device, notice) => notices.Add((device, notice));
-        await registry.StartAsync();
-        await WaitUntil(() => registry.Devices.Count(d => d.IsConnected) >= 2, seconds: 15);
-        notices.Clear();
+        SimulatedEndpoint first = Headphones(), second = Headphones("WH-1000XM6");
 
-        var going = registry.Devices.First(d => d.IsConnected);
-        await WaitUntil(() => notices.Any(n => n.Device == going), seconds: 15);
-        Assert.StartsWith(going.Name, notices.First(n => n.Device == going).Notice.Text);
+        registry.Add(first);
+        await WaitUntil(() => notices.Count == 1);
+        Assert.Null(notices[0].Notice.Text); // the only one, so it's clear which
+
+        registry.Add(second);
+        await WaitUntil(() => notices.Count == 2);
+        Assert.Equal(second.Name, notices[1].Notice.Text);
+
+        second.SetConnected(false);
+        await WaitUntil(() => notices.Count == 3);
+        Assert.Equal($"{second.Name} · Disconnected", notices[2].Notice.Text);
         await registry.DisposeAsync();
     });
 }

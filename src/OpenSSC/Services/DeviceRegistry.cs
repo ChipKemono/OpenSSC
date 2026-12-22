@@ -29,12 +29,15 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
     private readonly SynchronizationContext _ui = SynchronizationContext.Current ?? new SynchronizationContext();
     private readonly DeviceServices _services;
     private readonly bool _demo;
+    private readonly DeviceConnectionOptions? _connection;
     private readonly PairedDeviceWatcher _watcher = new();
     private readonly BluetoothAdapterMonitor _adapter = new();
 
-    public DeviceRegistry(AppSettings settings, IDialogService dialogs, bool demo)
+    /// <param name="connection">Time limits and delays for tests; the app's own when null.</param>
+    public DeviceRegistry(AppSettings settings, IDialogService dialogs, bool demo, DeviceConnectionOptions? connection = null)
     {
         _demo = demo;
+        _connection = connection;
         _services = new DeviceServices(settings, dialogs, () => demo ? SimulatedProfiles.DemoPcAddress : _adapter.AdapterAddress);
     }
 
@@ -90,10 +93,10 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
         if (wasOff && !HasBluetoothProblem) _watcher.OnRadioTurnedOn();
     }
 
-    private void Add(IDeviceEndpoint endpoint)
+    internal void Add(IDeviceEndpoint endpoint)
     {
         if (Devices.Any(d => d.Id == endpoint.Id)) return;
-        var device = new DeviceViewModel(endpoint, _services);
+        var device = new DeviceViewModel(endpoint, _services, _connection);
         // With one device it's clear which one a flyout is about.
         device.Notice += (d, n) => Notice?.Invoke(d, Devices.Any(other => other != d && other.IsConnected) ? n.Naming(d.Name) : n);
         device.PropertyChanged += (_, e) =>
