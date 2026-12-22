@@ -28,10 +28,14 @@ public partial class App : Application
     private readonly ReusableWindow<MainWindow> _mainWindow;
     private readonly ReusableWindow<FlyoutWindow> _flyout = new(() => new FlyoutWindow());
     private readonly ReusableWindow<NearbyDevicePopup> _nearby = new(() => new NearbyDevicePopup());
+    private readonly ExitSequence _exit;
     private EventWaitHandle? _showSignal;
-    private bool _exiting;
 
-    public App() => _mainWindow = new(CreateMainWindow);
+    public App()
+    {
+        _mainWindow = new(CreateMainWindow);
+        _exit = new(ReleaseDevicesAsync, ShutDown, endProcess: () => Environment.Exit(0));
+    }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -41,6 +45,7 @@ public partial class App : Application
         {
             _desktop = desktop;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            desktop.Exit += (_, _) => _exit.ReleaseNow();
             StartServices();
             CreateTrayIcon();
             ListenForSecondInstance();
@@ -68,7 +73,7 @@ public partial class App : Application
             _fastPair = new FastPairService(_settings, new WindowsNearbyDevices());
             _fastPair.DeviceOffered += device =>
             {
-                if (!_exiting) _nearby.Get().Offer(device);
+                if (!_exit.HasStarted) _nearby.Get().Offer(device);
             };
             _fastPair.Apply();
             _registry.PropertyChanged += (_, e) =>
@@ -78,14 +83,14 @@ public partial class App : Application
             };
         }
 
-        var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, ExitAsync);
+        var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, _exit.RunAsync);
         _mainViewModel = new MainWindowViewModel(_registry, settingsViewModel);
         _ = _registry.StartAsync();
     }
 
     private void OnDeviceNotice(DeviceViewModel device, DeviceNotice notice)
     {
-        if (_exiting) return;
+        if (_exit.HasStarted) return;
         bool wanted = notice.Kind switch
         {
             NoticeKind.Connected or NoticeKind.Disconnected => _settings.ConnectionFlyouts,
@@ -109,7 +114,7 @@ public partial class App : Application
     private MainWindow ShowMainWindow()
     {
         var window = _mainWindow.Get();
-        if (_exiting) return window;
+        if (_exit.HasStarted) return window;
         window.Show();
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.Activate();
@@ -123,7 +128,7 @@ public partial class App : Application
         var bluetooth = new NativeMenuItem("Bluetooth settings");
         bluetooth.Click += (_, _) => SystemLinks.OpenBluetoothSettings();
         var exit = new NativeMenuItem("Exit");
-        exit.Click += async (_, _) => await ExitAsync();
+        exit.Click += async (_, _) => await _exit.RunAsync();
 
         var tray = new TrayIcon
         {
@@ -143,20 +148,21 @@ public partial class App : Application
         {
             while (_showSignal.WaitOne())
             {
-                if (_exiting) return;
+                if (_exit.HasStarted) return;
                 Dispatcher.UIThread.Post(() => ShowMainWindow());
             }
         }) { IsBackground = true, Name = "OpenSSC single instance" };
         thread.Start();
     }
 
-    private async Task ExitAsync()
+    private async Task ReleaseDevicesAsync()
     {
-        if (_exiting) return;
-        _exiting = true;
-        Log.Info("OpenSSC exiting");
         _fastPair?.Dispose();
         if (_registry is not null) await _registry.DisposeAsync();
+    }
+
+    private void ShutDown()
+    {
         TrayIcon.SetIcons(this, new TrayIcons());
         _desktop?.Shutdown();
     }
