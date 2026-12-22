@@ -35,17 +35,6 @@ public sealed partial class AppSettings : ObservableObject
     /// </summary>
     public Dictionary<string, string> FastPairModels { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public bool StartWithWindows
-    {
-        get => StartupRegistration.IsEnabled;
-        set
-        {
-            if (value == StartupRegistration.IsEnabled) return;
-            StartupRegistration.Set(value);
-            OnPropertyChanged();
-        }
-    }
-
     public void RememberFastPairModel(string modelId, string model)
     {
         FastPairModels[modelId] = model;
@@ -83,7 +72,7 @@ public sealed partial class AppSettings : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (!_loading && e.PropertyName != nameof(StartWithWindows)) Save();
+        if (!_loading) Save();
     }
 
     private void Save()

@@ -83,7 +83,7 @@ public partial class App : Application
             };
         }
 
-        var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, _exit.RunAsync);
+        var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, _exit.RunAsync, StartupRegistration.ForThisApp());
         _mainViewModel = new MainWindowViewModel(_registry, settingsViewModel);
         _ = _registry.StartAsync();
     }

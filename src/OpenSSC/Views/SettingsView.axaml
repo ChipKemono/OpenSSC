@@ -53,9 +53,12 @@
           <c:FAFontIconSource Glyph="&#xE7E8;" FontFamily="{StaticResource IconFont}" />
         </c:FASettingsExpander.IconSource>
         <c:FASettingsExpander.Footer>
-          <ToggleSwitch IsChecked="{Binding Settings.StartWithWindows}" />
+          <ToggleSwitch IsChecked="{Binding StartWithWindows}" IsEnabled="{Binding CanStartWithWindows}" />
         </c:FASettingsExpander.Footer>
       </c:FASettingsExpander>
+      <c:FAInfoBar Severity="Error" IsClosable="False" IsOpen="True" Margin="0,0,0,8"
+                   IsVisible="{Binding StartupProblem, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   Title="Start with Windows wasn't changed" Message="{Binding StartupProblem}" />
 
       <c:FASettingsExpander Header="Diagnostics"
                             Description="The log helps when a control doesn't behave as expected on your model">
