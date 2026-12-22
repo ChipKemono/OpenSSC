@@ -11,6 +11,10 @@ using System.Globalization;
 //
 // lists the device's Bluetooth services and marks the ones OpenSSC can use.
 //
+//   dotnet run --project tools/Probe -- "<device name>" try=<service uuid> [<table>:<hex payload> ...] [waitN]
+//
+// opens the channel on that service, whatever it is.
+//
 //   dotnet run --project tools/Probe -- "<device name>" listen [<table>:<hex payload> ...] [waitN]
 //
 // offers the Music Centre service and waits up to 60 seconds for the device to open the channel.
@@ -28,8 +32,26 @@ if (args.Length < 2)
 {
     Console.WriteLine("usage: Probe \"<device name>\" <table>:<hex payload> ... [waitN]");
     Console.WriteLine("       Probe \"<device name>\" services");
+    Console.WriteLine("       Probe \"<device name>\" try=<service uuid> [<table>:<hex payload> ...] [waitN]");
     Console.WriteLine("       Probe \"<device name>\" listen [<table>:<hex payload> ...] [waitN]");
     return 1;
+}
+
+bool listen = args[1].Equals("listen", StringComparison.OrdinalIgnoreCase);
+bool listServices = args[1].Equals("services", StringComparison.OrdinalIgnoreCase);
+Guid? tried = null;
+if (args[1].StartsWith("try=", StringComparison.OrdinalIgnoreCase))
+{
+    if (!Guid.TryParse(args[1][4..], out var uuid)) return Wrong(args[1]);
+    tried = uuid;
+}
+
+// Everything is read before the channel opens: a device takes one client at a time.
+var steps = new List<Step>();
+foreach (var argument in args.Skip(listen || listServices || tried is not null ? 2 : 1))
+{
+    if (Step.Parse(argument) is not { } step) return Wrong(argument);
+    steps.Add(step);
 }
 
 Log.AddSink(new ConsoleSink());
@@ -44,9 +66,14 @@ if (info is null)
 }
 
 var device = await BluetoothDevice.FromIdAsync(info.Id);
+if (device is null)
+{
+    Console.WriteLine($"Windows can't open \"{info.Name}\". Is Bluetooth on?");
+    return 1;
+}
 Console.WriteLine($"{device.Name}: {device.ConnectionStatus}");
 
-if (args[1].Equals("services", StringComparison.OrdinalIgnoreCase))
+if (listServices)
 {
     var found = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
     if (found.Services.Count == 0)
@@ -60,13 +87,11 @@ if (args[1].Equals("services", StringComparison.OrdinalIgnoreCase))
     return 0;
 }
 
-// "try=<uuid>" connects to that service, whatever it is.
-Guid? tried = args[1].StartsWith("try=", StringComparison.OrdinalIgnoreCase) ? Guid.Parse(args[1][4..]) : null;
-bool listen = args[1].Equals("listen", StringComparison.OrdinalIgnoreCase);
 using var listener = new MusicCentreListener();
-var opened = tried is { } uuid
-    ? new OpenedTransport(await RfcommTransport.ConnectToServiceAsync(device, uuid, CancellationToken.None), default, null, $"service {uuid}")
-    : listen ? await WaitForDeviceAsync() : await RfcommTransport.ConnectAsync(device, CancellationToken.None);
+using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+var opened = tried is { } chosen
+    ? new OpenedTransport(await RfcommTransport.ConnectToServiceAsync(device, chosen, limit.Token), default, null, $"service {chosen}")
+    : listen ? await WaitForDeviceAsync() : await RfcommTransport.ConnectAsync(device, limit.Token);
 if (opened is null)
 {
     Console.WriteLine("The device didn't open a channel.");
@@ -74,29 +99,35 @@ if (opened is null)
 }
 Console.WriteLine($"Opened {opened.Description}, protocol {opened.Protocol}{(opened.Generation is { } generation ? $" generation {(int)generation}" : "")}");
 
-await using var link = new FrameLink(opened.Transport, device.Name);
+await using var link = new FrameLink(opened.Transport, device.Name)
+{
+    // As in OpenSSC: a Tandem device that starts over introduces itself with the same message again.
+    NeverDuplicate = frame => frame.Type == 0x00 && frame.Payload is [0x00, ..],
+};
 link.FrameReceived += frame => Console.WriteLine($"  RX {frame.Type:X2} {Convert.ToHexString(frame.Payload)}");
 link.Start();
 await Task.Delay(300); // devices may ignore the very first frame after the channel opens
 
-foreach (var argument in args.Skip(listen || tried is not null ? 2 : 1))
+foreach (var step in steps)
 {
-    if (argument.StartsWith("wait", StringComparison.OrdinalIgnoreCase))
+    if (step.Payload is not { } payload)
     {
-        int seconds = int.Parse(argument[4..], CultureInfo.InvariantCulture);
-        Console.WriteLine($"-- waiting {seconds}s");
-        await Task.Delay(seconds * 1000);
+        Console.WriteLine($"-- waiting {step.Number}s");
+        await Task.Delay(step.Number * 1000);
         continue;
     }
-    var parts = argument.Split(':');
-    byte type = Convert.ToByte(parts[0], 16);
-    var payload = Convert.FromHexString(parts[1]);
-    bool acknowledged = await link.SendAsync(type, payload);
-    Console.WriteLine($"TX {type:X2} {parts[1]}{(acknowledged ? "" : "  (no acknowledgement)")}");
+    bool acknowledged = await link.SendAsync((byte)step.Number, payload);
+    Console.WriteLine($"TX {step.Number:X2} {Convert.ToHexString(payload)}{(acknowledged ? "" : "  (no acknowledgement)")}");
     await Task.Delay(400);
 }
 await Task.Delay(800);
 return 0;
+
+static int Wrong(string argument)
+{
+    Console.WriteLine($"Can't read \"{argument}\". Messages look like 0C:0600, waits like wait5.");
+    return 1;
+}
 
 async Task<OpenedTransport?> WaitForDeviceAsync()
 {
@@ -108,6 +139,19 @@ async Task<OpenedTransport?> WaitForDeviceAsync()
         await Task.Delay(250);
     }
     return null;
+}
+
+/// <summary>A message to send, with its frame type, or a wait in seconds when there is no payload.</summary>
+internal readonly record struct Step(int Number, byte[]? Payload)
+{
+    public static Step? Parse(string text)
+    {
+        if (text.StartsWith("wait", StringComparison.OrdinalIgnoreCase))
+            return int.TryParse(text[4..], NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) && seconds <= 3600 ? new Step(seconds, null) : null;
+        if (text.Split(':') is not [var table, var hex] || !byte.TryParse(table, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte type)) return null;
+        try { return new Step(type, Convert.FromHexString(hex)); }
+        catch (FormatException) { return null; }
+    }
 }
 
 internal sealed class ConsoleSink : ILogSink

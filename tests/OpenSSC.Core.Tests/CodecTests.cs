@@ -194,8 +194,35 @@ public class CodecTests
     [InlineData("ULT FIELD 7", "SRS-ULT70")]
     [InlineData("LinkBuds S", "WF-LS900N")]
     [InlineData("SRS-ULT900AC", "SRS-ULT900AC")]
+    [InlineData("WH-CH520 (2)", "WH-CH520")]
+    [InlineData("Ann's WH-1000XM5", "WH-1000XM5")]
+    [InlineData("WH1000XM5", "WH-1000XM5")]
+    [InlineData("SRS-XB43B", "SRS-XB43")]    // a colour
+    [InlineData("SRS-XB402G", "SRS-XB402")]  // a region
     public void ModelCatalog_MatchesNamesAndAliases(string name, string model) =>
         Assert.Equal(model, ModelCatalog.Match(name)!.Model);
+
+    [Theory]
+    [InlineData("WF-1000XM7")]  // not a WF-1000X
+    [InlineData("LinkBudsPro")]
+    [InlineData("HT-ST500")]    // not an HT-ST5
+    [InlineData("SRS-XB100")]
+    public void ModelCatalog_DoesNotTakeALongerNameForAKnownModel(string name)
+    {
+        Assert.Null(ModelCatalog.Match(name));
+        Assert.NotNull(ModelCatalog.GuessFamily(name)); // the icon is still right
+    }
+
+    /// <summary>The catalogue can't tell a renamed pair ("LinkBuds of Ann") from a later model, but it isn't a LinkBuds S.</summary>
+    [Fact]
+    public void ModelCatalog_LaterLinkBudsAreNotTheLinkBudsS() => Assert.Equal("WF-L900", ModelCatalog.Match("LinkBuds S2")!.Model);
+
+    [Fact]
+    public void ModelCatalog_MatchesItsOwnNames() => Assert.All(ModelCatalog.All, model =>
+    {
+        Assert.Equal(model, ModelCatalog.Match(model.Model));
+        Assert.All(model.Aliases, alias => Assert.Equal(model, ModelCatalog.Match(alias)));
+    });
 
     [Fact]
     public void ModelCatalog_IgnoresOtherDevices()

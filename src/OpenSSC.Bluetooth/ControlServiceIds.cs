@@ -67,7 +67,7 @@ public static class ControlServiceIds
         new("home theatre", Gatt(0x5B833E25), Gatt(0x5B833C66), Gatt(0x5B833C67), null),
     ];
 
-    /// <summary>GATT session support characteristics (spec §6.2).</summary>
+    /// <summary>GATT session support characteristics (spec §6.2). OpenSSC doesn't read the ready flag.</summary>
     public static readonly Guid GattReadyFlag = Gatt(0x5B833C90);
     public static readonly Guid GattWritableLength = Gatt(0x5B833C91);
     public static readonly Guid GattMtuDetermination = Gatt(0x5B833C93);

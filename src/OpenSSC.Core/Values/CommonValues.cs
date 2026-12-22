@@ -38,14 +38,6 @@ public static class CommonValues
         _ => null,
     };
 
-    /// <summary>Upscaling indicator effect state (generation 2 common group, sub-function 0x03).</summary>
-    public static string UpscalingState(byte state) => state switch
-    {
-        0x01 => "Upscaling active",
-        0x02 => "Upscaling not active for this stream",
-        _ => "Upscaling off",
-    };
-
     /// <summary>Product series (device-information sub-function 0x03).</summary>
     public static string SeriesName(byte code) => code switch
     {

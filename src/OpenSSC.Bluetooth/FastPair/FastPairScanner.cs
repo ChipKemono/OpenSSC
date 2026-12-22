@@ -43,8 +43,6 @@ public sealed class FastPairScanner : IDisposable
     /// <summary>Raised on a background thread for each nearby discoverable advert.</summary>
     public event Action<FastPairAdvertisement>? DiscoverableDeviceSeen;
 
-    public bool IsRunning => _watcher?.Status == BluetoothLEAdvertisementWatcherStatus.Started;
-
     public void Start()
     {
         lock (_gate)

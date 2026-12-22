@@ -30,14 +30,13 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         _link.FrameReceived += OnFrame;
         _link.Closed += () =>
         {
-            State = SessionState.NoLink;
             _closed.TrySetResult();
             Closed?.Invoke();
         };
     }
 
     public string Tag { get; }
-    public SessionState State { get; private set; } = SessionState.NoLink;
+    public SessionState State { get => IsOpen ? field : SessionState.NoLink; private set; } = SessionState.NoLink;
     public ProtocolGeneration Generation { get; private set; }
     public ProtocolInfo? ProtocolInfo { get; private set; }
     public CapabilitySet Capabilities { get; private set; } = CapabilitySet.Unknown;

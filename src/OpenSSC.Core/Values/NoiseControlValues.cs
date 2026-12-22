@@ -23,7 +23,7 @@ public static class NoiseControlValues
     /// <summary>Noise-adaptation state uses the generation-2 coding: 0x00 = on.</summary>
     public const byte AdaptationOn = 0x00;
     public const byte AdaptationOff = 0x01;
-    public const byte AdaptationPaused = 0x02;
+    public const byte AdaptationPaused = 0x02; // shown as on
 
     /// <summary>NC optimiser progress (calibration status).</summary>
     public static string CalibrationProgress(byte code) => code switch

@@ -3,8 +3,8 @@ using System.Text;
 namespace OpenSSC.Core.Messages;
 
 /// <summary>
-/// Bounds-checked helpers for reading payload fields. Every method returns false or null instead
-/// of throwing, because devices and firmware versions vary and a short message must never crash.
+/// Bounds-checked helpers for payload fields. The reading methods return false or null instead of
+/// throwing, because devices and firmware versions vary and a short message must never crash.
 /// </summary>
 public static class PayloadReader
 {
@@ -42,10 +42,4 @@ public static class PayloadReader
             throw new ArgumentException($"Expected a 17-character address, got \"{address}\"", nameof(address));
         return bytes;
     }
-
-    public static int? ReadUInt16BigEndian(byte[] payload, int offset) =>
-        offset + 2 <= payload.Length ? (payload[offset] << 8) | payload[offset + 1] : null;
-
-    public static sbyte? ReadSByte(byte[] payload, int offset) =>
-        offset < payload.Length ? unchecked((sbyte)payload[offset]) : null;
 }

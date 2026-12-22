@@ -138,7 +138,7 @@ public static class ModelCatalog
         new("SRS-XB22", DeviceCategory.Speaker, null), new("SRS-XB23", DeviceCategory.Speaker, null),
         new("SRS-XB30", DeviceCategory.Speaker, null), new("SRS-XB31", DeviceCategory.Speaker, null),
         new("SRS-XB32", DeviceCategory.Speaker, null), new("SRS-XB33", DeviceCategory.Speaker, null),
-        new("SRS-XB40", DeviceCategory.Speaker, null), new("SRS-XB41", DeviceCategory.Speaker, null),
+        new("SRS-XB40", DeviceCategory.Speaker, null), new("SRS-XB402", DeviceCategory.Speaker, null), new("SRS-XB41", DeviceCategory.Speaker, null),
         new("SRS-XB43", DeviceCategory.Speaker, null), new("SRS-HG1", DeviceCategory.Speaker, null),
         new("SRS-HG10", DeviceCategory.Speaker, null), new("SRS-X11", DeviceCategory.Speaker, null),
         new("SRS-X33", DeviceCategory.Speaker, null), new("SRS-X55", DeviceCategory.Speaker, null),
@@ -173,11 +173,16 @@ public static class ModelCatalog
     /// <summary>
     /// Finds the catalogue entry for a Bluetooth name such as "WH-1000XM5", "LE_WH-1000XM5" or
     /// "ULT FIELD 7". The longest match wins, so "WH-1000XM4C" is not mistaken for "WH-1000XM4".
+    /// A name that goes on after the match is another model, such as a WF-1000XM7 next to the
+    /// WF-1000X. Only a model number may have one or two more letters, for a region or colour.
     /// </summary>
     public static ModelInfo? Match(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
+        var words = StripLePrefix(name).Split([.. name.Where(c => !char.IsLetterOrDigit(c))], StringSplitOptions.RemoveEmptyEntries);
         string key = Normalise(name);
+        var wordEnds = new List<int>();
+        foreach (var word in words) wordEnds.Add(wordEnds.LastOrDefault() + word.Length);
 
         ModelInfo? best = null;
         int bestLength = 0;
@@ -186,10 +191,15 @@ public static class ModelCatalog
             foreach (var candidate in model.Aliases.Prepend(model.Model))
             {
                 string c = Normalise(candidate);
-                if (c.Length > bestLength && key.Contains(c, StringComparison.Ordinal))
+                if (c.Length <= bestLength) continue;
+                for (int at = key.IndexOf(c, StringComparison.Ordinal); at >= 0; at = key.IndexOf(c, at + 1, StringComparison.Ordinal))
                 {
+                    int end = at + c.Length;
+                    var rest = key.AsSpan(end, wordEnds.First(e => e >= end) - end);
+                    if (rest.Length > (candidate == model.Model ? 2 : 0) || rest.ContainsAnyInRange('0', '9')) continue;
                     best = model;
                     bestLength = c.Length;
+                    break;
                 }
             }
         }
