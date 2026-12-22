@@ -23,15 +23,11 @@
     </c:FASettingsExpanderItem>
 
     <c:FASettingsExpanderItem IsVisible="{Binding HasBands}">
-      <Grid ColumnDefinitions="Auto,*" Margin="0,8">
+      <StackPanel Margin="0,8" Spacing="8">
         <fv:EqBandsView Bands="{Binding Bands}" IsEnabled="{Binding IsEnabled}" />
-        <StackPanel Grid.Column="1" Margin="32,0,0,0" VerticalAlignment="Center" Spacing="8">
-          <TextBlock Text="Your curve" FontWeight="SemiBold" />
-          <TextBlock Classes="Caption" TextWrapping="Wrap" MaxWidth="320" HorizontalAlignment="Left"
-                     Text="Moving a slider on a built-in preset switches to Custom." />
-          <Button Content="Reset to flat" Command="{Binding ResetToFlatCommand}" IsEnabled="{Binding IsEnabled}" Margin="0,8,0,0" />
-        </StackPanel>
-      </Grid>
+        <TextBlock Classes="Caption" TextWrapping="Wrap" Text="Moving a slider on a built-in preset switches to Custom." />
+        <Button Content="Reset to flat" Command="{Binding ResetToFlatCommand}" IsEnabled="{Binding IsEnabled}" />
+      </StackPanel>
     </c:FASettingsExpanderItem>
   </c:FASettingsExpander>
 </UserControl>
