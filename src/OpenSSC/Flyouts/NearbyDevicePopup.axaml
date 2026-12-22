@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:OpenSSC.ViewModels"
+        xmlns:sty="using:FluentAvalonia.Styling"
         x:Class="OpenSSC.Flyouts.NearbyDevicePopup"
         x:DataType="vm:NearbyDeviceViewModel"
         Title="New device nearby"
@@ -26,6 +27,11 @@
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="PopupBackground" Color="#E8F3F3F3" />
           <SolidColorBrush x:Key="PopupBorder" Color="#1F000000" />
+        </ResourceDictionary>
+        <!-- The colours of the user's contrast theme. -->
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+          <SolidColorBrush x:Key="PopupBackground" Color="{DynamicResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="PopupBorder" Color="{DynamicResource SystemColorWindowTextColor}" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
