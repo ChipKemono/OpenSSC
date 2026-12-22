@@ -7,10 +7,11 @@ namespace OpenSSC.Services;
 /// Writes log lines to %LocalAppData%\OpenSSC\logs\openssc.log, rotating at 2 MB. Protocol traffic
 /// (trace lines) is included so problems with a specific model can be diagnosed from a log.
 /// </summary>
-public sealed class FileLogSink : ILogSink
+public sealed class FileLogSink(string? path = null) : ILogSink
 {
     private const long MaxBytes = 2 * 1024 * 1024;
     private readonly object _gate = new();
+    private readonly string _path = path ?? FilePath;
 
     public static string Directory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenSSC", "logs");
@@ -23,15 +24,20 @@ public sealed class FileLogSink : ILogSink
         System.Diagnostics.Debug.Write(line);
         lock (_gate)
         {
-            System.IO.Directory.CreateDirectory(Directory);
-            var info = new FileInfo(FilePath);
-            if (info.Exists && info.Length > MaxBytes)
-            {
-                var old = FilePath + ".1";
-                if (File.Exists(old)) File.Delete(old);
-                File.Move(FilePath, old);
-            }
-            File.AppendAllText(FilePath, line, Encoding.UTF8);
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            var info = new FileInfo(_path);
+            if (info.Exists && info.Length > MaxBytes) Rotate();
+            File.AppendAllText(_path, line, Encoding.UTF8);
         }
+    }
+
+    /// <summary>Another program can have either file open. Then this one just grows until a later line can rotate it.</summary>
+    private void Rotate()
+    {
+        try
+        {
+            File.Move(_path, _path + ".1", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }
