@@ -53,6 +53,7 @@ Types `07 09 0A 0D 27 2C 2D` are acknowledged and then ignored: no messages are 
 | L4 | An acknowledgement carrying our own current bit belongs to an earlier frame and is ignored |
 | L5 | A received frame equal to the previous one (type, bit, payload) is acknowledged but not delivered again |
 | L6 | Exception to L5: the Tandem opening message `00` is always delivered, because the device repeats it to start over |
+| L7 | Two messages in a row without any acknowledgement, or a write that hangs, close the channel (OpenSSC's own rule, added in the refactor) |
 
 ## Sound Connect
 
@@ -257,3 +258,83 @@ The host asks for everything. **No device has been tried.**
 | Music Center support "has not been tested on hardware yet" | Out of date: HT-MT300 has been used |
 | Playback buttons in "Controls" | Generation 2 only, inferred |
 | All other listed controls | Present in code; "Experimental" where inferred |
+
+## Test matrix
+
+Every item above, and what tests it. **Source** says where the expected bytes come from. "Code only" marks characterisation tests: they show that the bytes don't change, not that a device understands them. All tests use fake devices.
+
+| Item | Tests | Source |
+| --- | --- | --- |
+| X1 | `BluetoothTests.RfcommServices_AreTriedInThisOrder`, `ReversedServices_AreTheSameBytesBackwards`. Finding and opening the service: Windows API, manual check | repository notes |
+| X2 | `BluetoothTests.ServiceForDevicesThatConnectThemselves`, `DeviceConnectionTests` (a channel the device opens). Accepting the socket: Windows API, manual check | repository notes |
+| X3 | `BluetoothTests.GattServices`. Everything else is Windows API; never used with a device | code only |
+| X4 | Used by the tests themselves |  |
+| F1, F2, F3 | `FrameDecoderTests.Encode_ProducesTheseBytes`, `EncodeAck_ProducesTheseBytes`, `FramingTests.Encode_ProducesMarkersLengthAndChecksum`, `Encode_EscapesMarkerBytes` | specification |
+| F4 | `FrameDecoderTests.Decoder_FindsTheWholeFramesAndNothingElse`, `RandomFrames_SurviveRandomSplitting`, `DeviceSessionTests.WholeSession_WorksWhateverTheReadsLookLike` | specification |
+| F5 | `FrameDecoderTests.Decoder_AfterADamagedFrame_ReadsTheNextOne`, `FrameThatNeverEnds_IsDroppedAndTheNextOneRead`, `OneDamagedByte_NeverChangesWhatAFrameSays`, `RandomBytes_NeverThrow`, `FramingTests.Decoder_DropsFramesWithBadChecksum` | specification |
+| F6 | `TandemFramingTests` (2) | recorded traffic |
+| F7 | `FramingTests.NeedsAck_FollowsFrameTypeTable`, `PayloadTable_MapsUnacknowledgedVariants`, `FrameLinkTests.UnacknowledgedType_ReturnsAtOnce` | specification |
+| L1 | `FrameLinkTests.ReceivedFrame_IsAcknowledgedWithTheOppositeBit` | specification |
+| L2 | `FrameLinkTests.SequenceBit_AlternatesWithEachAcknowledgement`, `ConcurrentSends_WaitForEachOther`, `Cancelling_StopsTheWaitButKeepsTheOrder` | specification |
+| L3 | `FrameLinkTests.LostAcknowledgement_SendsTheSameFrameAgain`, `NoAcknowledgement_GivesUpAfterTheLastAttempt`, `TandemLinkTests.UnansweredFrame_IsResent` | specification |
+| L4 | `FrameLinkTests.AcknowledgementOfAnEarlierFrame_IsIgnored`, `TandemLinkTests.LateAcknowledgementOfTheLastFrame_DoesNotAnswerTheNextOne` | recorded traffic |
+| L5 | `FrameLinkTests.RepeatedFrame_IsAcknowledgedButDeliveredOnce` | specification |
+| L6 | `FrameLinkTests.RepeatedFrame_ThatStartsOver_IsDeliveredAgain` | repository notes |
+| L7 | `FrameLinkTests.DeviceThatStopsAnswering_IsLetGoAfterTwoFrames`, `DeviceThatOnlyIgnoresSomeFrames_StaysConnected`, `WriteThatHangs_ClosesTheLink` | OpenSSC's own rule |
+| S1 | `CapabilityTests.ProtocolInfo_ReadsRevisionAndTables`, `ProtocolInfo_AnythingShorterThanEightBytesIsGeneration1`, `HandshakeTests.Gen2_AsksInOrderAndKeepsTheAnswers`, `Gen1_IsRecognisedByAShortReplyAndHasOneList`, `ProtocolQuery_IsRepeatedOnceAfterTheTimeOut`, `ProtocolQuery_GivesUpAfterTheSecondTimeOut` | specification. The repeat (asked twice) comes from PROTOCOLS.md. |
+| S2 | `CapabilityTests.CapabilityList_TakesTheEntryWidthFromTheLength`, `HandshakeTests.Gen2_AsksInOrderAndKeepsTheAnswers`, `Gen1_IsRecognisedByAShortReplyAndHasOneList` | repository notes. |
+| S3 | `CapabilityTests.CapabilityList_KeepsTheTableItCameFrom`, `HandshakeTests.Gen2_AsksInOrderAndKeepsTheAnswers`, `Gen2_WithoutTable2DoesNotAskForItsList` | specification. |
+| S4 | `HandshakeTests.Gen2_AsksInOrderAndKeepsTheAnswers`, `Gen1_IsRecognisedByAShortReplyAndHasOneList`, `MessageTests.PrefixedString_ReadsTheTextAndWhereItEnds`, `DevicePageTests.FirstQueries` | specification. |
+| S5 | `HandshakeTests.Gen2_AsksInOrderAndKeepsTheAnswers`, `SeriesAndColour_GiveUpAfterOneAndAHalfSeconds` | specification. The 1.5 s wait is a characterisation. |
+| S6 | `HandshakeTests.CapabilityList_UnansweredLeavesTheSetUnknown`, `FeatureCatalogTests.WithoutAListMostFeaturesAreTried`, `Battery_AsksForTheDeclaredKinds` | code only. |
+| S7 | `HandshakeTests.Request_ReturnsNothingAfterTheTimeOut`, `ProtocolQuery_GivesUpAfterTheSecondTimeOut` | repository notes. |
+| Message pattern | `MessageTests.Build_AddsTheOperationToTheGroup`, `ToSet_ChangesOnlyTheId`, `Matches_NeedsTheSameTableGroupAndSubFunction`, `FromFrame_TakesTheTableFromTheFrameType`, `FromFrame_IgnoresEveryOtherType`, `OnOff_UsesTheCodingBothWays` | specification. MessageTests also covers PayloadReader. |
+| A1 | `BatteryCodecTests.Query`, `Decode`, `Decode_IgnoresOtherMessages`, `Decode_CutShortIsRefusedAtEveryLength`, `FeatureCatalogTests.Battery_AsksForTheDeclaredKinds`, `DevicePageTests.Battery_IsReadAgainEveryMinute` | specification. Clamping of out-of-range values is in BatteryCodecTests.Characterisation. |
+| A2 | `BatteryCodecTests.Query`, `Decode`, `FeatureCatalogTests.Battery_AsksForTheDeclaredKinds`, `DevicePageTests.Header_ShowsEveryBattery` | specification. The right earbud's own threshold is not read; nothing uses the thresholds. |
+| A3 | `BatteryCodecTests.Query`, `Decode`, `Characterisation.Generation1_LeftAndRightUseTheGeneration2Order`, `FeatureCatalogTests.Battery_AsksForTheDeclaredKinds` | specification. The order of left and right in generation 1 is not confirmed. |
+| A4 | `DevicePageTests.FirstQueries`, `Header_ShowsCodecAndUpscaling` | specification. |
+| A5 | `DevicePageTests.FirstQueries`, `Header_ShowsCodecAndUpscaling`, `SettingDefinitionTests.Upscaling_IsNamedAfterItsEngine` | specification. |
+| A6 | `NoiseControlCodecTests` (8 tests), `NoiseControlCardTests` (7 tests) | specification. |
+| A7 | `NoiseControlCodecTests.Gen1_Decode`, `Gen1_Encode`, `Characterisation.Gen1_LevelIsClampedToOneToTwenty`, `Characterisation.Gen1_ShortReportsAreFilledUp`, `NoiseControlCardTests.NoiseControl_AsksForItsLayout`, `NoiseControl_Generation1` | recorded traffic. Layout 02 from WH-1000XM4 traffic, as recorded in the repo; layouts 01 and 03 from the spec. |
+| A8 | `NoiseControlCardTests.Optimiser`, `Optimiser_ShowsAMeasuredPressure` | code only. Progress codes and pressure values are in the spec; the offsets are inferred. |
+| A9 | `NoiseControlCardTests.Optimiser`, `Optimiser_ShowsAMeasuredPressure` | repository notes. |
+| A10 | `NoiseControlCardTests.SpeakToChat_Asks`, `SpeakToChat_Switch`, `SpeakToChat_Details`, `SpeakToChat_ShowsTheDurationsTheDeviceGives` | specification. |
+| A11 | `NoiseControlCardTests.SpeakToChat_Asks`, `SpeakToChat_Switch`, `SpeakToChat_IgnoresThePreviewSwitchOfGeneration1`, `SpeakToChat_Details` | specification. The preview message comes from the repo's record of WH-1000XM4 traffic. |
+| A12 | `SoundCardTests.SoundMode_IsNamedAfterTheDevice`, `SoundMode_SendsTheChosenCode`, `SoundMode_OffersWhatTheDeviceLists` | repository notes. The layout of the capability list is a characterisation. |
+| A13 | `EqualizerCodecTests` (5 tests), `SoundCardTests` (9 tests) | specification. The preset list in the capability reply is a characterisation (EqualizerCodecTests.PresetListCharacterisation). |
+| A14 | `EqualizerCodecTests.SelectPreset`, `SetBands`, `Decode`, `SoundCardTests.Equaliser_AsksForItsVariant`, `Equaliser_ShowsTheCurveAndSelectsPresets` | specification. |
+| A15 | `EqualizerCodecTests` (5 tests), `SoundCardTests` (2 tests) | repository notes. The size reply and label types are in the spec; the rest is recorded as confirmed on a ULT FIELD 7. |
+| A16 | `SoundCardTests.BassLevel` | specification. |
+| A17 | `ControlCardTests.Keys`, `Keys_AddAnUnlistedPresetToTheChoices`, `Keys_IgnoreImplausibleMessages`, `Keys_FollowTheirAvailability` | specification. |
+| A18 | `ControlCardTests.Playback` | specification. |
+| A19 | `ControlCardTests.Playback` | code only. State and command codes are in the spec; the sub-function is inferred by the code. |
+| A20 | `ControlCardTests.Calls`, `Calls_WithoutACallVolume` | code only. |
+| A21 | `ControlCardTests.Lights` | repository notes. |
+| A22 | `ControlCardTests.DjEffects_Ask`, `DjEffects`, `DjEffects_SayWhatBlocksThem` | code only. Effect and reason codes are in the spec; the layouts are not. |
+| A23 | `HostListCodecTests` (9 tests), `ConnectionAndPowerCardTests` (5 tests) | specification. The spec covers generation 2; the generation 1 form follows PROTOCOLS.md, which calls it inferred. |
+| A24 | `HostListCodecTests.PlayHere`, `Result`, `ConnectionAndPowerCardTests.Hosts_PlayHere` | repository notes. Result codes are in spec 5.8. |
+| A25 | `ConnectionAndPowerCardTests.AutomaticPowerOff`, `AutomaticPowerOff_ShowsAnUnknownCode` | specification. |
+| A26 | `ConnectionAndPowerCardTests.PowerActions_AskFirst` | specification. |
+| A27 | `ConnectionAndPowerCardTests.PowerActions_AskFirst` | code only. The reset codes are in the spec; sending them as a status set is inferred. |
+| A28 | `ConnectionAndPowerCardTests.UsbPort` | code only. The two states are in the spec; the message is inferred. |
+| A29 | `ConnectionAndPowerCardTests.DescribedSwitch`, `DescribedList`, `DescribedByAKey_GetsReadableWords`, `GeneralSettingCodecTests.Capability`, `Capability_CutShortNeverInventsText`, `Identifiers_BecomeWords` | specification. Only the on/off value messages have a source. The capability layout, lists and key names are characterisations. |
+| A30 | `DevicePageTests.Question_IsAskedAndAnswered`, `Question_OfAnUnusualKindIsAnswered`, `Question_CutShortIsIgnored`, `Question_AfterANoTheSettingIsReadAgain`, `Question_Generation1ReadsTheSettingAgain`, `Question_AboutAnOlderChangeReadsNothingAgain` | specification. Generation 2 from the spec, generation 1 from PROTOCOLS.md. Unknown codes, notices and a missing action byte are characterisations. |
+| D-2-E601, D-2-8630, D-2-3601, D-2-E600, D-2-260C, D-2-2601, D-1-E602, D-1-F603, D-1-460101 | `SettingDefinitionTests.EveryDefinitionHasARow`, `AsksThenShowsTheReply`, `AChangeSendsTheLastReportWithOneByteEdited`, `ANotificationUpdatesTheCard`, `AnUnavailableStatusTurnsTheCardOff` | repository notes. |
+| The other D items (inferred settings) | `SettingDefinitionTests.EveryDefinitionHasARow`, `AsksThenShowsTheReply`, `AChangeSendsTheLastReportWithOneByteEdited`, `ANotificationUpdatesTheCard`, `AnUnavailableStatusTurnsTheCardOff` | code only. |
+| Simple settings: choice between variants, titles, input list | `SettingDefinitionTests` (7 tests) | repository notes. |
+| Capability detection | `FeatureCatalogTests.EachKindOfDeviceGetsItsCards`, `ADeviceWithoutKnownCapabilitiesGetsNoControls`, `IsHandled_AgreesWithTheCardsForEveryCapability`, `Support_TellsWhyACapabilityHasNoControl` | specification. |
+| Model catalogue | `ModelCatalogTests.Match_FindsEveryEntryByItsNamesAndAliases`, `Names_AreUnique`, `Match_FindsNothingInOtherNames`, `GuessFamily_AgreesWithTheCatalogueWhereItKnowsThePrefix` | repository notes. All 117 entries, plain and with an LE_ prefix. |
+| Fuzzing, all decoders and cards | `DecoderFuzzTests.RandomPayloads_NeverThrow`, `CardFuzzTests.RandomMessages_NeitherFailNorSendAnything` | code only. Fixed seeds: 2 x 4,000 payloads for the decoders, 4 x 3,000 messages for the cards of both generations. |
+| P1 | `BluetoothTests.FastPairAdvert`, `FastPairTests`. Receiving adverts: Windows API, manual check | Google's public specification |
+| P2, P3 | `FastPairTests` with a fake radio: finding, comparing a number, failing, cancelling. The search and the pairing itself: Windows API, manual check |  |
+| P4 | `FastPairTests` | code only |
+
+### Not covered
+
+| Item | Reason |
+| --- | --- |
+| A6 layouts 11, 12, 15, 30, 40 | The spec gives no usable layout for 11, 12 and 15, and 30 and 40 are other functions. Tests only check that all five are refused. |
+| S4, S5 malformed or truncated replies in the handshake | Only a missing series reply and the string reader's truncation are tested, not each identity reply cut short inside a session. |
+| Declared but unused groups (identity 02/03, firmware, LE Audio, logging, hearing safety, generation 1 sensing and playback) | PROTOCOLS.md lists them as unused; no code sends or reads them. |
+| Real hardware | Not allowed for this task. Everything marked characterisation still needs a device to confirm it. |
+| T1 to T16, M1 to M14 | Tested by `MusicCentreTests`, `MusicCentreFailureTests` and `MusicCentreFeatureTests`, but not yet listed item by item. Tests with literal bytes are on branch `audit/tests-mc`; they are not reviewed or merged. |
