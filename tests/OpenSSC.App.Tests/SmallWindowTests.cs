@@ -64,13 +64,13 @@ public class SmallWindowTests
     /// <summary>Scrolls to the control and checks that a click would land on it: a slider is used by its thumb, everything else in the middle.</summary>
     private static async Task<bool> CanReachAsync(Control control, Window window)
     {
-        control.BringIntoView();
         Control target = control is Slider ? control.GetVisualDescendants().OfType<Thumb>().First() : control;
         try
         {
-            // Cards slide open, so it may take a moment to arrive.
+            // Cards slide open, which pushes what is below them out of view again: keep scrolling until they're done.
             await Eventually.TrueAsync(() =>
             {
+                control.BringIntoView();
                 Dispatcher.UIThread.RunJobs();
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick(); // hit testing works on the last frame
                 return window.InputHitTest(target.Centre(window), enabledElementsOnly: false) is Visual hit && (hit == target || target.IsVisualAncestorOf(hit));
