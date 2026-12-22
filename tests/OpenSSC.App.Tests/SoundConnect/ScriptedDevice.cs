@@ -11,12 +11,12 @@ namespace OpenSSC.AppTests.SoundConnect;
 
 /// <summary>
 /// A whole device page on a scripted channel and a manual clock. The device answers the handshake
-/// and the messages in <paramref name="replies"/>, acknowledges the rest, and says nothing more.
+/// and the messages in <paramref name="replies"/> (several for one message with a "|" between), acknowledges the rest, and says nothing more.
 /// Use it inside <see cref="SingleThreadContext"/>, which stands in for the UI thread.
 /// </summary>
 internal sealed class ScriptedDevice(int generation, string capabilities1, string capabilities2 = "", Dictionary<string, string>? replies = null) : IDeviceEndpoint
 {
-    private readonly Dictionary<string, string> _replies = new(replies ?? [])
+    private readonly Dictionary<string, string> _handshake = new()
     {
         ["T1 0000"] = generation == 2 ? "0100000021000000" : "01000200",
         ["T1 0600"] = List(generation, capabilities1),
@@ -43,7 +43,8 @@ internal sealed class ScriptedDevice(int generation, string capabilities1, strin
     {
         Channel.Script = (channel, frame) =>
         {
-            if (_replies.TryGetValue(Text(frame), out var reply)) channel.Send(frame.Type, Convert.FromHexString(reply));
+            var reply = replies?.GetValueOrDefault(Text(frame)) ?? _handshake.GetValueOrDefault(Text(frame));
+            foreach (var message in reply?.Split('|') ?? []) channel.Send(frame.Type, Convert.FromHexString(message));
         };
         return Task.FromResult(new OpenedTransport(Channel, TransportKind.Simulated, (ProtocolGeneration)generation, "Scripted"));
     }

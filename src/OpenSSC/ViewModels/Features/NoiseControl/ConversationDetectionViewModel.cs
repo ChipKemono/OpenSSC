@@ -85,16 +85,12 @@ public sealed partial class ConversationDetectionViewModel : FeatureViewModel
             _lastExtended = message;
             int at = ValueBase;
             SelectedSensitivity = Sensitivities.Find(message[at]);
-            if (_hasVoiceEmphasisField && message.ByteAt(at + 2) is { } timeout)
+            if (_hasVoiceEmphasisField)
             {
                 VoiceEmphasis = OnOff.Decode(message[at + 1], _coding) ?? false;
                 HasVoiceEmphasis = true;
-                SelectedTimeout = Timeouts.Find(timeout);
             }
-            else
-            {
-                SelectedTimeout = Timeouts.Find(message[at + 1]);
-            }
+            SelectedTimeout = message.ByteAt(_hasVoiceEmphasisField ? at + 2 : at + 1) is { } timeout ? Timeouts.Find(timeout) : null;
             HasDetails = true;
         }
     }

@@ -110,6 +110,16 @@ public class DevicePageTests
         Assert.Equal([asked], device.Dialogs.Asked);
     });
 
+    /// <summary>The device can ask before the page has the session. It would wait for an answer for ever.</summary>
+    [Fact]
+    public Task Question_DuringSetUpIsAnsweredAfterIt() => SingleThreadContext.RunAsync(async () =>
+    {
+        var device = new ScriptedDevice(2, "", replies: new() { ["T1 0402"] = "050205312E302E30|9900EE01" });
+        await using var page = await device.ConnectAsync();
+        Assert.Equal(["T1 9800EE01"], await device.NextAsync(1).WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Single(device.Dialogs.Asked);
+    });
+
     [Fact]
     public Task Question_CutShortIsIgnored() => SingleThreadContext.RunAsync(async () =>
     {

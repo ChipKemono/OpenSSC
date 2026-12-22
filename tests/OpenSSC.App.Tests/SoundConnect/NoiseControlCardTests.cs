@@ -262,6 +262,18 @@ public class NoiseControlCardTests
         bench.AssertSent(setTimeout);
     }
 
+    [Theory] // spec §4.9: the byte after the sensitivity is voice emphasis, unless the sub-function is 0C
+    [InlineData(2, "T1 F2", "T1 FB020100")] // 00 is on in generation 2
+    [InlineData(1, "T1 F5", "T1 FB05000101")]
+    public void SpeakToChat_WithoutATimeoutShowsNone(int generation, string capabilities, string reply)
+    {
+        var bench = new CardBench(generation, capabilities);
+        var card = bench.Card<ConversationDetectionViewModel>();
+        bench.Receive(reply);
+        Assert.True(card.HasVoiceEmphasis && card.VoiceEmphasis);
+        Assert.Null(card.SelectedTimeout);
+    }
+
     [Fact] // spec §4.9: preview support, then the short, middle and long durations
     public void SpeakToChat_ShowsTheDurationsTheDeviceGives()
     {

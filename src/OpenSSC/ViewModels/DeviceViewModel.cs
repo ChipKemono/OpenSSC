@@ -38,6 +38,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     private readonly Dictionary<FeatureSection, FeatureSectionViewModel> _sectionsByKind = new();
     private CancellationTokenSource? _sessionCts;
     private DeviceSession? _session;
+    private ProtocolMessage? _earlyQuestion;
     private MusicCentreSession? _musicCentre;
 
     /// <summary>
@@ -156,6 +157,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
 
     private async Task OnSessionReadyAsync(DeviceSession session)
     {
+        var earlyQuestion = _earlyQuestion;
         TearDownFeatures();
         _session = session;
         _sessionCts = new CancellationTokenSource();
@@ -168,6 +170,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         var details = new DeviceDetails(session.ProtocolInfo, _connection.Transport?.Description ?? TransportKind.Rfcomm.ToString(), Endpoint.Address);
         foreach (var feature in FeatureCatalog.Create(context, _services.Settings, details)) AddFeature(feature);
         RefreshSections();
+        if (earlyQuestion is not null) OnMessage(earlyQuestion);
 
         // Header first, then each card's queries. Replies arrive through OnMessage.
         await LoadAsync(async () =>
@@ -293,6 +296,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         _sessionCts?.Dispose();
         _sessionCts = null;
         _session = null;
+        _earlyQuestion = null;
         _musicCentre = null;
         IsLoadingFeatures = false;
         foreach (var feature in _features)
@@ -358,7 +362,12 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
 
     private void OnMessage(ProtocolMessage m)
     {
-        if (_session is not { } session) return;
+        if (_session is not { } session)
+        {
+            // Still setting up. The cards ask for everything else afterwards, but a question comes only once.
+            if (AlertCodec.IsAlert(m)) _earlyQuestion = m;
+            return;
+        }
         if (Battery.Apply(m, session.Generation)) return;
         if (StreamStatusCodec.DecodeCodec(m, session.Generation) is { } codec)
         {

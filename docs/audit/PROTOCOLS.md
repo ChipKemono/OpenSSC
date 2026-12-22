@@ -65,8 +65,8 @@ Types `07 09 0A 0D 27 2C 2D` are acknowledged and then ignored: no messages are 
 | S3 | Capability list, table 2 (generation 2 only) | T2 `06 00` | same |
 | S4 | Model, firmware | T1 `04 01`, `04 02` | `05 xx length text` |
 | S5 | Series and colour | T1 `04 03` | `05 03 series colour` |
-| S6 | No capability list: every feature is probed, and a card shows only if the device answers | | |
-| S7 | Unanswered requests give up after 2.5 s | | |
+| S6 | No capability list: most features are asked for anyway, and a card shows only if the device answers. Not asked for: bass level, noise-cancelling optimiser, playback, power off and reset, USB port, settings the device describes, and on generation 1 the left, right and case batteries. Of several variants of a feature only the first is tried | | |
+| S7 | Unanswered requests give up after 2.5 s, series and colour (S5) after 1.5 s, actions on the paired-device list (A23, A24) after 15 s | | |
 
 Declared but unused: identity messages `02`/`03`, groups Firmware `30`, LE Audio `40`, Logging `C0`, HearingSafety T2 `50`, and generation 1 Sensing `70` and Playback `A0`.
 

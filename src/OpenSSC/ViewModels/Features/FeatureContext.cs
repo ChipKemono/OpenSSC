@@ -40,7 +40,8 @@ public sealed class FeatureContext(
 
     /// <summary>
     /// True when the device declared any of <paramref name="ids"/> in <paramref name="table"/>, or
-    /// declared nothing at all (then every feature probes, and shows itself only if the device answers).
+    /// declared nothing at all (then the features that use this ask anyway, and show themselves only if the
+    /// device answers).
     /// </summary>
     public bool Supports(ControlTable table, params ReadOnlySpan<byte> ids) =>
         !Capabilities.IsKnown || Capabilities.HasAny(table, ids);
