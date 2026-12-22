@@ -29,15 +29,27 @@ public sealed class TandemSession : MusicCentreSession
     /// <summary>How long a device may take to switch source.</summary>
     private static readonly TimeSpan SourceTimeout = TimeSpan.FromSeconds(5);
 
-    private readonly Dictionary<string, TandemItem> _items = [];
     private readonly TaskCompletionSource<byte[]> _introduction = NewSignal();
+
+    /// <summary>
+    /// Guards what an opening message starts afresh: <see cref="_description"/>, <see cref="_described"/>,
+    /// <see cref="_introductions"/> and <see cref="_isOperational"/>. It arrives on the read loop while
+    /// set-up runs elsewhere.
+    /// </summary>
+    private readonly Lock _startingOver = new();
     private TaskCompletionSource<byte[]> _described = NewSignal();
     private Description _description = new();
-    private int _version;
-    private List<Source> _sources = [];
-    private bool _hasBattery;
-    private bool _operational;
-    private volatile int _introductions;
+    private int _introductions;
+    private bool _isOperational;
+
+    // Read from several threads, so these are replaced as a whole and never changed.
+    private volatile Dictionary<string, TandemItem> _items = [];
+    private volatile Source[] _sources = [];
+    private volatile int _version;
+    private volatile bool _hasBattery, _isMuteDirect;
+
+    /// <summary>Settings that are about to be read again.</summary>
+    private readonly HashSet<string> _toReadAgain = [];
     private CancellationToken _sessionToken;
 
     public TandemSession(IByteTransport transport, string tag, SessionOptions? options = null)
@@ -63,7 +75,6 @@ public sealed class TandemSession : MusicCentreSession
         if (introduction is null) throw new SessionException("The device did not introduce itself.");
 
         await DescribeAsync(cancellationToken).ConfigureAwait(false);
-        _operational = true;
     }
 
     /// <summary>
@@ -74,14 +85,23 @@ public sealed class TandemSession : MusicCentreSession
     {
         for (int attempt = 0; attempt < 3; attempt++)
         {
-            int introduction = _introductions;
-            await DescribeOnceAsync(ct).ConfigureAwait(false);
-            if (introduction == _introductions) return;
+            int introduction;
+            Task<byte[]> described;
+            lock (_startingOver) (introduction, described) = (_introductions, _described.Task);
+            await DescribeOnceAsync(introduction, described, ct).ConfigureAwait(false);
+            lock (_startingOver)
+            {
+                if (introduction != _introductions) continue;
+                _isOperational = true;
+                return;
+            }
         }
         throw new SessionException("The device kept starting over.");
     }
 
-    private async Task DescribeOnceAsync(CancellationToken ct)
+    /// <param name="introduction">The opening message this answers, by number.</param>
+    /// <param name="described">Completes when the device has finished, or has started over instead.</param>
+    private async Task DescribeOnceAsync(int introduction, Task<byte[]> described, CancellationToken ct)
     {
         bool stepped = _version >= NumberedSourcesVersion;
         if (stepped) await SendAsync([TandemMessage.InitialLink, 0x01], ct).ConfigureAwait(false);       // host details follow
@@ -92,15 +112,16 @@ public sealed class TandemSession : MusicCentreSession
         await SendAsync([TandemMessage.HostSettings, 0x00, 0x00, LanguageEnglish], ct).ConfigureAwait(false); // don't read messages or content aloud
         if (stepped) await SendAsync([TandemMessage.InitialLink, 0x02], ct).ConfigureAwait(false);       // device details, please
 
-        bool complete = await WaitAsync(_described.Task, Options.DescriptionTimeout, ct).ConfigureAwait(false) is not null;
+        bool complete = await WaitAsync(described, Options.DescriptionTimeout, ct).ConfigureAwait(false) is not null;
         if (!IsOpen) throw SessionException.Closed(CloseReason);
         if (!complete)
         {
-            if (_description.IsEmpty) throw new SessionException("The device didn't describe its settings.");
+            lock (_startingOver)
+                if (_description.IsEmpty) throw new SessionException("The device didn't describe its settings.");
             Log.Warn($"[{Tag}] the device didn't finish describing itself; using what arrived");
         }
         if (stepped) await SendAsync([TandemMessage.InitialLink, 0x00], ct).ConfigureAwait(false);
-        ApplyDescription();
+        ApplyDescription(introduction);
     }
 
     /// <summary>
@@ -120,21 +141,26 @@ public sealed class TandemSession : MusicCentreSession
             byte number = _version >= NumberedSourcesVersion ? cursor.Byte() : (byte)0;
             if (SourceNames.Tandem(code) is { } name) sources.Add(new Source(code, number, name));
         }
-        _sources = sources;
-        _description = new Description();
-        _introductions++;
+        _sources = [.. sources];
         Log.Info($"[{Tag}] Tandem protocol {_version:X4}, model kind 0x{modelKind:X2}, sources {string.Join(" ", sources.Select(s => $"{s.Code:X2}.{s.Number}"))}");
 
         // Let go of a description that will never finish, and get ready for the new one.
-        var unfinished = _described;
-        _described = NewSignal();
+        TaskCompletionSource<byte[]> unfinished;
+        bool wasOperational;
+        lock (_startingOver)
+        {
+            _description = new Description();
+            _introductions++;
+            unfinished = _described;
+            _described = NewSignal();
+            wasOperational = _isOperational;
+            _isOperational = false;
+        }
         unfinished.TrySetResult(payload);
         _introduction.TrySetResult(payload);
 
-        if (!_operational) return;
         // The device started over, for example after a mode change. Set up again on the same channel.
-        _operational = false;
-        _ = RestartAsync();
+        if (wasOperational) RestartAsync().LogFailure($"[{Tag}] closing the channel");
     }
 
     private async Task RestartAsync()
@@ -142,7 +168,6 @@ public sealed class TandemSession : MusicCentreSession
         try
         {
             await Task.Run(() => DescribeAsync(_sessionToken), _sessionToken).ConfigureAwait(false);
-            _operational = true;
             RaiseRestarted();
         }
         catch (Exception ex)
@@ -155,9 +180,19 @@ public sealed class TandemSession : MusicCentreSession
 
     protected override bool IsRestart(byte[] payload) => payload.Length > 0 && payload[0] == TandemMessage.ConnectRequest;
 
-    private void ApplyDescription()
+    /// <summary>Turns the description into controls, unless the device has started over since.</summary>
+    private void ApplyDescription(int introduction)
     {
-        var d = _description;
+        Description d;
+        List<TandemItem> items;
+        lock (_startingOver)
+        {
+            if (introduction != _introductions) return;
+            d = _description;
+            items = [.. d.Sound.BuildItems(), .. d.System.BuildItems()]; // a late message can still add to it
+        }
+        _isMuteDirect = d.MuteIsDirect == true;
+        var sources = _sources;
         Identity = new DeviceIdentity(d.Model, d.Firmware, null, d.Colour);
         _hasBattery = d.HasBattery;
 
@@ -178,19 +213,17 @@ public sealed class TandemSession : MusicCentreSession
         AddLevel(SubwooferKey, "Subwoofer", d.Subwoofer);
         AddLevel(RearKey, "Rear speakers", d.Rear);
 
-        if (_sources.Count > 0)
+        if (sources.Length > 0)
             controls.Add(new DeviceControl
             {
                 Key = SourceKey, Title = "Input source", Group = "Input source", Area = ControlArea.Source, Kind = ControlKind.Choice,
-                Options = _sources.Select((s, i) => new ControlOption(i, NameOf(s, d)) { LeavesBluetooth = s.Code != BluetoothSource }).ToArray(),
+                Options = sources.Select((s, i) => new ControlOption(i, NameOf(s, sources, d)) { LeavesBluetooth = s.Code != BluetoothSource }).ToArray(),
             });
 
-        _items.Clear();
-        foreach (var item in d.Sound.BuildItems().Concat(d.System.BuildItems()))
-        {
-            _items[item.Address.Key] = item;
-            controls.Add(item.Control);
-        }
+        controls.AddRange(items.Select(i => i.Control));
+        var byKey = new Dictionary<string, TandemItem>();
+        foreach (var item in items) byKey[item.Address.Key] = item;
+        _items = byKey;
         SetControls(controls);
 
         // Nothing reports a state for these until they are used, but they are ready to use now.
@@ -199,31 +232,21 @@ public sealed class TandemSession : MusicCentreSession
     }
 
     /// <summary>The name given on the device, or the kind of source, numbered when there are several.</summary>
-    private string NameOf(Source source, Description d)
+    private static string NameOf(Source source, Source[] all, Description d)
     {
         if (d.SourceNames.TryGetValue((source.Code, source.Number), out var renamed)) return renamed;
-        var alike = _sources.Where(s => s.Code == source.Code).ToList();
+        var alike = all.Where(s => s.Code == source.Code).ToList();
         return alike.Count > 1 ? $"{source.Name} {alike.IndexOf(source) + 1}" : source.Name;
     }
 
     // ------------------------------------------------------------------ reading
-
-    public override async Task RefreshAsync(CancellationToken cancellationToken)
-    {
-        foreach (var control in Controls)
-        {
-            if (cancellationToken.IsCancellationRequested || !IsOpen) return;
-            if (QueryFor(control.Key) is { } query) await SendAsync(query, cancellationToken).ConfigureAwait(false);
-        }
-    }
 
     public override async Task RefreshBatteryAsync(CancellationToken cancellationToken)
     {
         if (_hasBattery) await SendAsync([TandemMessage.BatteryQuery], cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The message that asks for a control's value, or null if it has none to ask for.</summary>
-    private byte[]? QueryFor(string key) => key switch
+    protected override byte[]? QueryFor(string key) => key switch
     {
         VolumeKey => [TandemMessage.SoundQuery, SoundType.Volume],
         SubwooferKey => [TandemMessage.SoundQuery, SoundType.Subwoofer],
@@ -253,7 +276,7 @@ public sealed class TandemSession : MusicCentreSession
             VolumeKey => LevelSet(SoundType.Volume, control, write),
             SubwooferKey => LevelSet(SoundType.Subwoofer, control, write),
             RearKey => LevelSet(SoundType.Rear, control, write),
-            MuteKey => [TandemMessage.SoundSet, SoundType.Mute, _description.MuteIsDirect == true ? (byte)0x01 : (byte)0x00, write.Value != 0 ? (byte)1 : (byte)0],
+            MuteKey => [TandemMessage.SoundSet, SoundType.Mute, _isMuteDirect ? (byte)0x01 : (byte)0x00, write.Value != 0 ? (byte)1 : (byte)0],
             SourceKey => SourceSet((int)write.Value),
             _ => _items.TryGetValue(control.Key, out var item) ? ItemSet(item, control, write) : null,
         };
@@ -262,7 +285,8 @@ public sealed class TandemSession : MusicCentreSession
         // The device announces the source itself once it has switched, which can take a moment.
         if (control.Key == SourceKey)
         {
-            if (FindControl(SourceKey)?.MayDisconnect(StateOf(SourceKey)?.Value, (int)write.Value) == true) _ = CheckStillThereAsync();
+            if (FindControl(SourceKey)?.MayDisconnect(StateOf(SourceKey)?.Value, (int)write.Value) == true)
+                CheckStillThereAsync().LogFailure($"[{Tag}] checking on the device");
             return await RequestAsync(payload, p => p[0] == TandemMessage.SourceNotify, cancellationToken, SourceTimeout).ConfigureAwait(false) is not null;
         }
 
@@ -312,8 +336,9 @@ public sealed class TandemSession : MusicCentreSession
 
     private byte[]? SourceSet(int index)
     {
-        if (index < 0 || index >= _sources.Count) return null;
-        var source = _sources[index];
+        var sources = _sources;
+        if (index < 0 || index >= sources.Length) return null;
+        var source = sources[index];
         byte[] payload = [TandemMessage.SelectSource, 0x00, 0x01, source.Code, 0x00];
         return _version >= NumberedSourcesVersion ? [.. payload, source.Number, 0x00] : payload;
     }
@@ -321,6 +346,7 @@ public sealed class TandemSession : MusicCentreSession
     private byte[]? ItemSet(TandemItem item, DeviceControl control, ControlWrite write)
     {
         int id = item.Address.ItemId;
+        double number = control.Maximum > control.Minimum ? Math.Clamp(write.Value, control.Minimum, control.Maximum) : write.Value;
         byte type;
         byte[] data;
         switch (item.SelectType)
@@ -348,13 +374,13 @@ public sealed class TandemSession : MusicCentreSession
             case SelectType.Picker:
                 data = new byte[2];
                 type = ValueType.Int16;
-                BinaryPrimitives.WriteInt16BigEndian(data, (short)Math.Round(write.Value * Math.Pow(10, control.Decimals)));
+                BinaryPrimitives.WriteInt16BigEndian(data, (short)Math.Round(number * Math.Pow(10, control.Decimals)));
                 break;
             case SelectType.WarpSlider:
-                (type, data) = (ValueType.WarpSlider, [unchecked((byte)(sbyte)Math.Round(write.Value))]);
+                (type, data) = (ValueType.WarpSlider, [unchecked((byte)(sbyte)Math.Round(number))]);
                 break;
             case SelectType.LateralSlider:
-                (type, data) = (ValueType.LateralSlider, [unchecked((byte)(sbyte)Math.Round(write.Value))]);
+                (type, data) = (ValueType.LateralSlider, [unchecked((byte)(sbyte)Math.Round(number))]);
                 break;
             case SelectType.PlusMinus:
                 (type, data) = (ValueType.PlusMinus, [write.Value > 0 ? (byte)0x00 : (byte)0x01]);
@@ -366,7 +392,7 @@ public sealed class TandemSession : MusicCentreSession
                 (type, data) = (ValueType.Execute, [0x00]);
                 break;
             case SelectType.JogDial:
-                (type, data) = (ValueType.JogDial, [unchecked((byte)(sbyte)Math.Round(write.Value)), 0x01]);
+                (type, data) = (ValueType.JogDial, [unchecked((byte)(sbyte)Math.Round(number)), 0x01]);
                 break;
             default:
                 return null;
@@ -376,8 +402,6 @@ public sealed class TandemSession : MusicCentreSession
         return [message, .. item.Address.Selector, high, low, type, (byte)data.Length, .. data];
     }
 
-    private static (byte High, byte Low) Split(int id) => ((byte)(id >> 8), (byte)id);
-
     // ------------------------------------------------------------------ messages
 
     protected override void OnMessage(byte[] payload)
@@ -385,10 +409,12 @@ public sealed class TandemSession : MusicCentreSession
         switch (payload[0])
         {
             case TandemMessage.ConnectRequest: OnIntroduction(payload); break;
-            case TandemMessage.LinkComplete: _described.TrySetResult(payload); break;
+            case TandemMessage.LinkComplete:
+                lock (_startingOver) _described.TrySetResult(payload);
+                break;
             case TandemMessage.SoundCapability or TandemMessage.SystemCapability or TandemMessage.GeneralInfo
                 or TandemMessage.CommonInfo or TandemMessage.Rename:
-                _description.Add(payload);
+                lock (_startingOver) _description.Add(payload);
                 break;
             case TandemMessage.SoundReply: OnSoundReply(payload); break;
             case TandemMessage.SoundChanged: OnSoundChanged(payload); break;
@@ -396,7 +422,7 @@ public sealed class TandemSession : MusicCentreSession
             case TandemMessage.SystemChanged: OnSettingsChanged(payload, isSystem: true); break;
             case TandemMessage.SourceNotify or TandemMessage.CurrentSourceReply: OnSource(payload); break;
             case TandemMessage.BatteryReply or TandemMessage.BatteryNotify: OnBattery(payload); break;
-            case TandemMessage.DisconnectRequest: _ = CloseAsync(); break;
+            case TandemMessage.DisconnectRequest: CloseAsync().LogFailure($"[{Tag}] closing the channel"); break;
         }
     }
 
@@ -499,6 +525,11 @@ public sealed class TandemSession : MusicCentreSession
         byte controlNumber = TandemAddress.HasControlNumber(type) ? cursor.Byte() : (byte)0;
         int count = cursor.Byte();
         var changed = new List<TandemItem>();
+        void ReadAgain(TandemItem item)
+        {
+            lock (_toReadAgain)
+                if (item.SelectType != SelectType.Execute && _toReadAgain.Add(item.Address.Key)) changed.Add(item);
+        }
         for (int i = 0; i < count; i++)
         {
             int id = cursor.UInt16();
@@ -507,15 +538,20 @@ public sealed class TandemSession : MusicCentreSession
             UpdateState(item.Address.Key, s => item.Address.ItemId == id
                 ? s with { IsEnabled = enabled }
                 : s with { DisabledOptions = enabled ? Without(s.DisabledOptions, id) : new HashSet<int>(s.DisabledOptions) { id } });
-            if (!changed.Contains(item)) changed.Add(item);
+            ReadAgain(item);
         }
         // Not awaited: this runs on the read loop, which has to be free to receive the acknowledgements.
-        if (changed.Count > 0)
-            _ = Task.Run(async () =>
-            {
-                foreach (var item in changed.Where(i => i.SelectType != SelectType.Execute))
-                    await SendAsync(QueryFor(item), CancellationToken.None).ConfigureAwait(false);
-            });
+        if (changed.Count > 0) Task.Run(() => SendQueriesAsync(changed)).LogFailure($"[{Tag}] reading changed settings");
+    }
+
+    private async Task SendQueriesAsync(List<TandemItem> items)
+    {
+        foreach (var item in items)
+        {
+            // From here on, another change needs another query.
+            lock (_toReadAgain) _toReadAgain.Remove(item.Address.Key);
+            await SendAsync(QueryFor(item), CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     private static HashSet<int> Without(IReadOnlySet<int> set, int id)
@@ -540,7 +576,7 @@ public sealed class TandemSession : MusicCentreSession
     private int AddSource(byte code, byte number)
     {
         if (SourceNames.Tandem(code) is not { } name || FindControl(SourceKey) is not { } control) return -1;
-        int index = _sources.Count;
+        int index = _sources.Length;
         _sources = [.. _sources, new Source(code, number, name)];
         ReplaceControl(control with { Options = [.. control.Options, new ControlOption(index, name) { LeavesBluetooth = code != BluetoothSource }] });
         return index;
@@ -550,8 +586,9 @@ public sealed class TandemSession : MusicCentreSession
     {
         byte code = p[1];
         byte number = _version >= NumberedSourcesVersion && p.Length > 2 ? p[2] : (byte)0;
-        int index = _sources.FindIndex(s => s.Code == code && s.Number == number);
-        if (index < 0) index = _sources.FindIndex(s => s.Code == code);
+        var sources = _sources;
+        int index = Array.FindIndex(sources, s => s.Code == code && s.Number == number);
+        if (index < 0) index = Array.FindIndex(sources, s => s.Code == code);
         if (index < 0) index = AddSource(code, number);
         UpdateState(SourceKey, s => s with { Value = index >= 0 ? index : null });
     }

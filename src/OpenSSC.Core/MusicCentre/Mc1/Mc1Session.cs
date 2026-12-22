@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using OpenSSC.Core.Diagnostics;
@@ -22,16 +23,17 @@ public sealed class Mc1Session : MusicCentreSession
     /// <summary>How long a device may take to switch source.</summary>
     private static readonly TimeSpan SourceTimeout = TimeSpan.FromSeconds(5);
 
-    private readonly Dictionary<ushort, Mc1Setting> _settings = [];
+    // Filled during set-up while the read loop already looks things up.
+    private readonly ConcurrentDictionary<ushort, Mc1Setting> _settings = [];
 
     /// <summary>How each setting is edited, including read-only ones, which the app is given as labels.</summary>
-    private readonly Dictionary<ushort, DeviceControl> _editors = [];
+    private readonly ConcurrentDictionary<ushort, DeviceControl> _editors = [];
 
     /// <summary>Statuses from set-up, applied once the controls exist.</summary>
     private readonly Dictionary<ushort, byte[]> _statuses = [];
 
-    private uint _version;
-    private bool _hasBattery;
+    private volatile uint _version;
+    private volatile bool _hasBattery;
 
     public Mc1Session(IByteTransport transport, string tag, SessionOptions? options = null)
         : base(transport, FrameType.SpeakerTable1, tag, options) { }
@@ -293,26 +295,14 @@ public sealed class Mc1Session : MusicCentreSession
     /// <summary>Drops the noise from turning a 32-bit float into a double: 0.1 rather than 0.100000001.</summary>
     private static double Tidy(float value) => Math.Round(value, 4);
 
-    private static (byte High, byte Low) Split(ushort id) => ((byte)(id >> 8), (byte)id);
-
     // ------------------------------------------------------------------ reading
-
-    public override async Task RefreshAsync(CancellationToken cancellationToken)
-    {
-        foreach (var control in Controls)
-        {
-            if (cancellationToken.IsCancellationRequested || !IsOpen) return;
-            if (QueryFor(control.Key) is { } query) await SendAsync(query, cancellationToken).ConfigureAwait(false);
-        }
-    }
 
     public override async Task RefreshBatteryAsync(CancellationToken cancellationToken)
     {
         if (_hasBattery) await SendAsync([Mc1Message.PowerStatusQuery, Mc1Function.Battery], cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The message that asks for a control's value, or null if it has none to ask for.</summary>
-    private byte[]? QueryFor(string key)
+    protected override byte[]? QueryFor(string key)
     {
         if (key == SourceKey) return [Mc1Message.SourceQuery, Mc1Function.SourceChange];
         if (VolumeFunction(key) is { } volume)
@@ -336,7 +326,12 @@ public sealed class Mc1Session : MusicCentreSession
     {
         byte[]? payload;
         if (control.Key == SourceKey) payload = [Mc1Message.SourceSet, Mc1Function.SourceChange, (byte)write.Value];
-        else if (VolumeFunction(control.Key) is { } volume) payload = VolumeWrite(volume, control, write);
+        else if (VolumeFunction(control.Key) is { } volume)
+        {
+            // This one only switches to the other state, so there is nothing to send when it is right already.
+            if (volume == Mc1Function.MuteCycle && StateOf(control.Key)?.Value is { } muted && muted != 0 == (write.Value != 0)) return true;
+            payload = VolumeWrite(volume, control, write);
+        }
         else if (control.Key.StartsWith("power:", StringComparison.Ordinal))
             payload = [Mc1Message.PowerSet, byte.Parse(control.Key[6..], NumberStyles.HexNumber, CultureInfo.InvariantCulture)];
         else payload = SettingOf(control.Key) is { } setting ? SettingWrite(setting, control, write) : null;

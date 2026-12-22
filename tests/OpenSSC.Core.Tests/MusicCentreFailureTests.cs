@@ -1,8 +1,10 @@
 using System.IO.Compression;
 using OpenSSC.Core.Framing;
+using OpenSSC.Core.MusicCentre;
 using OpenSSC.Core.MusicCentre.Mc1;
 using OpenSSC.Core.MusicCentre.Tandem;
 using OpenSSC.Core.Sessions;
+using OpenSSC.Core.Simulation;
 
 namespace OpenSSC.Core.Tests;
 
@@ -82,6 +84,91 @@ public class MusicCentreFailureTests
         _device.Send(FrameType.SpeakerTable1, 0xD9, 0xD0, 0x07);
         await Eventually.TrueAsync(() => session.StateOf("volume:D0")?.Value == 7, "the volume after the short messages");
         Assert.True(session.IsOpen);
+    }
+
+    [Fact]
+    public async Task Mc1_MuteThatOnlySwitches_IsNotSentWhenItIsRightAlready()
+    {
+        var answers = Mc1Answers();
+        answers["0600"] = [0x07, 0x00, 0x01, 0xD7];
+        answers["D6D7"] = [0xD7, 0xD7, 0x01];
+        await using var session = await ConnectMc1Async(answers);
+        var mute = Assert.Single(session.Controls);
+        await session.RefreshAsync(Ct);
+        await Eventually.TrueAsync(() => session.StateOf(mute.Key)?.Value == 1, "muted");
+
+        Assert.True(await session.WriteAsync(mute, new ControlWrite { Value = 1 }, Ct));
+        Assert.DoesNotContain("D8D7", _device.Payloads);
+        Assert.True(await session.WriteAsync(mute, new ControlWrite { Value = 0 }, Ct));
+        Assert.Contains("D8D7", _device.Payloads);
+    }
+
+    // ------------------------------------------------------------------ Tandem
+
+    private static readonly byte[] Introduction = [0x00, 0x50, 0x00, 0x40, 0x01, 0x0B, 0x00];
+    private static readonly byte[] VolumeCapability = [0x06, 0x01, 0x01, 51];
+
+    [Theory]
+    [InlineData("0F01")]     // before it has been asked anything
+    [InlineData("05000001")] // part-way through the questions
+    public async Task Tandem_DeviceStartsOverDuringSetUp_IsAskedAgain(string duringMessage)
+    {
+        bool hasStartedOver = false, isReady = false;
+        _device.Script = (device, frame) =>
+        {
+            string message = Convert.ToHexString(frame.Payload);
+            if (message == "0F01") isReady = true;
+            if (message == duringMessage && !hasStartedOver)
+            {
+                (hasStartedOver, isReady) = (true, false);
+                device.Send(FrameType.Generic, Introduction);
+            }
+            if (message != "0F02" || !isReady) return;
+            device.Send(FrameType.Generic, VolumeCapability);
+            device.Send(FrameType.Generic, 0x03);
+        };
+        await using var session = new TandemSession(_device, "test", Options);
+        var ready = session.InitializeAsync(Ct);
+        _device.Send(FrameType.Generic, Introduction);
+
+        // The clock stands still: waiting for a description that isn't coming would never end.
+        await ready.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal(["Volume", "Input source"], session.Controls.Select(c => c.Title));
+        Assert.Equal(2, _device.Payloads.Count(p => p == "0F01"));
+    }
+
+    [Fact]
+    public async Task Tandem_ManyChangesOfOneSetting_AreReadOnce()
+    {
+        var soundbar = SimulatedMusicCentre.TandemSoundbar();
+        await using var session = new TandemSession(soundbar.Connect(), "test", Options);
+        await session.InitializeAsync(Ct);
+        await session.RefreshAsync(Ct);
+        const string query = "912001FFFF00";
+        int Queries() { lock (soundbar.ReceivedFrames) return soundbar.ReceivedFrames.Count(f => Convert.ToHexString(f.Payload) == query); }
+        int before = Queries();
+
+        // Night mode changes twenty times before the first query is acknowledged.
+        soundbar.Silent = true;
+        for (int i = 0; i < 20; i++) soundbar.SendFrame(FrameType.Generic, [0x94, 0x20, 0x01, 0x01, 0xFF, 0xFF, 0x00]);
+        await Eventually.TrueAsync(() => _clock.Armed.Any(), "the first query");
+        soundbar.Silent = false;
+        soundbar.SendFrame(FrameType.Generic, [0x94, 0x01, 30]);
+        await _clock.PassAsync(Options.AckTimeout);
+        await Eventually.TrueAsync(() => Queries() > before, "the setting to be read");
+        await _clock.IdleAsync();
+        Assert.InRange(Queries() - before, 1, 3); // one on its way, one for the changes since, and a resend
+    }
+
+    [Fact]
+    public async Task Tandem_NumbersBeyondTheRange_AreBroughtBackIntoIt()
+    {
+        var soundbar = SimulatedMusicCentre.TandemSoundbar();
+        await using var session = new TandemSession(soundbar.Connect(), "test", Options);
+        await session.InitializeAsync(Ct);
+        var delay = session.Controls.Single(c => c.Title == "Audio delay");
+        Assert.True(await session.WriteAsync(delay, new ControlWrite { Value = 40000 }, Ct));
+        lock (soundbar.ReceivedFrames) Assert.Contains(soundbar.ReceivedFrames, f => Convert.ToHexString(f.Payload) == "F410000202" + "02012C");
     }
 
     // ------------------------------------------------------------------ the channel closes

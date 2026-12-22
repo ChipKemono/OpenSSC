@@ -170,8 +170,11 @@ public class MusicCentreTests
     [InlineData(false)]
     public async Task Tandem_LeavingBluetooth_ClosesOnlyIfTheDeviceHasGone(bool goesAway)
     {
+        var clock = new ManualClock();
         var device = SimulatedMusicCentre.TandemSoundbar();
-        await using var session = await ReadyAsync(new TandemSession(device.Connect(), "test", Fast));
+        await using var session = new TandemSession(device.Connect(), "test", new SessionOptions { Time = clock });
+        await session.InitializeAsync(Ct);
+        await session.RefreshAsync(Ct);
         DeviceControl Source() => Control(session, "Input source", "Input source");
         await session.WriteAsync(Source(), new ControlWrite { Value = 1 }, Ct); // Bluetooth
         Assert.True(Source().MayDisconnect(1, 0));
@@ -179,11 +182,18 @@ public class MusicCentreTests
 
         Assert.True(await session.WriteAsync(Source(), new ControlWrite { Value = 0 }, Ct)); // TV
         device.Silent = goesAway;
-        await Task.Delay(goesAway ? 5000 : 800, Ct);
-
-        Assert.Equal(!goesAway, session.IsOpen);
-        Assert.Equal(goesAway, session.CloseReason is not null);
-        if (!goesAway) Assert.False(Source().MayDisconnect(1, 0)); // it stays connected, so no more warnings
+        await clock.PassAsync(TimeSpan.FromSeconds(6));
+        if (goesAway)
+        {
+            await clock.PassAsync(TimeSpan.FromSeconds(4));
+            await Eventually.TrueAsync(() => !session.IsOpen, "closed");
+            Assert.Contains("Bluetooth input", session.CloseReason);
+        }
+        else
+        {
+            await Eventually.TrueAsync(() => !Source().MayDisconnect(1, 0), "no more warnings: it stays connected");
+            Assert.True(session.IsOpen);
+        }
     }
 
     [Fact]

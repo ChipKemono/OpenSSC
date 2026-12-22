@@ -19,7 +19,8 @@ public static class ControlValues
         0x36 when generation2 => "Quick access 2",
         0x37 when generation2 => "Other voice assistant",
         0x38 when generation2 => "Meeting app",
-        >= 0x39 and <= 0x44 when generation2 => $"{KeyPresetName((byte)(code - 0x09), true)} (limited on LE Audio)",
+        // Spec §5.7 gives only the range. That they follow 0x30 to 0x38 in order is inferred.
+        >= 0x39 and <= 0x41 when generation2 => $"{KeyPresetName((byte)(code - 0x09), true)} (limited on LE Audio)",
         0x45 when generation2 => "Noise control and microphone",
         0x46 when generation2 => "Noise control and playback profile",
         0x47 when generation2 => "Noise control (variant 3)",

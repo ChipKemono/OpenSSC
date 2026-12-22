@@ -35,14 +35,13 @@ public abstract class MusicCentreSession : IDeviceSession
         _link.FrameReceived += OnFrame;
         _link.Closed += () =>
         {
-            State = SessionState.NoLink;
             _closed.TrySetResult();
             Closed?.Invoke();
         };
     }
 
     public string Tag { get; }
-    public SessionState State { get; private set; } = SessionState.NoLink;
+    public SessionState State { get => IsOpen ? field : SessionState.NoLink; private set; } = SessionState.NoLink;
     public DeviceIdentity Identity { get; protected set; } = DeviceIdentity.Empty;
     public MusicCentreBattery? Battery { get; private set; }
     public bool IsOpen => _link.IsOpen;
@@ -88,7 +87,20 @@ public abstract class MusicCentreSession : IDeviceSession
     protected abstract Task HandshakeAsync(CancellationToken cancellationToken);
 
     /// <summary>Asks for the current value of every control. Answers arrive as <see cref="ControlChanged"/>.</summary>
-    public abstract Task RefreshAsync(CancellationToken cancellationToken);
+    public async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        foreach (var control in Controls)
+        {
+            if (cancellationToken.IsCancellationRequested || !IsOpen) return;
+            if (QueryFor(control.Key) is { } query) await SendAsync(query, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The message that asks for a control's value, or null if it has none to ask for.</summary>
+    protected abstract byte[]? QueryFor(string key);
+
+    /// <summary>A 16-bit ID as the two bytes messages carry it in.</summary>
+    protected static (byte High, byte Low) Split(int id) => ((byte)(id >> 8), (byte)id);
 
     /// <summary>Asks for the battery level, on devices that have one.</summary>
     public abstract Task RefreshBatteryAsync(CancellationToken cancellationToken);
