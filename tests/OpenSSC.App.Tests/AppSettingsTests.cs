@@ -23,6 +23,7 @@ public sealed class AppSettingsTests : IDisposable
         settings.BatteryFlyouts = false;
         settings.FastPairPopups = false;
         settings.LogProtocolTraffic = false;
+        settings.Window = new WindowPlacement(-1200, 80, 1026.4, 718.4, Maximised: true);
         settings.RememberFastPairModel("0A1B2C", "WH-1000XM5");
 
         var again = AppSettings.Load(FilePath);
@@ -32,6 +33,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.False(again.BatteryFlyouts);
         Assert.False(again.FastPairPopups);
         Assert.False(again.LogProtocolTraffic);
+        Assert.Equal(new WindowPlacement(-1200, 80, 1026.4, 718.4, Maximised: true), again.Window);
         Assert.Equal("WH-1000XM5", again.FastPairModels["0a1b2c"]);
         Assert.Equal(["settings.json"], Directory.GetFiles(_folder).Select(Path.GetFileName));
     }
@@ -52,6 +54,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(settings.FastPairPopups);
         Assert.True(settings.LogProtocolTraffic);
         Assert.Empty(settings.FastPairModels);
+        Assert.Null(settings.Window);
     }
 
     [Fact]

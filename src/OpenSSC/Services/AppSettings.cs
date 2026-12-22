@@ -29,6 +29,9 @@ public sealed partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _fastPairPopups = true;
     [ObservableProperty] private bool _logProtocolTraffic = true;
 
+    /// <summary>Where the main window was; null until it has been closed once.</summary>
+    [ObservableProperty] private WindowPlacement? _window;
+
     /// <summary>
     /// Fast Pair model IDs seen before a successful pairing, mapped to the model that was paired.
     /// Lets later pop-ups name the device straight away. Learned locally; never sent anywhere.
@@ -54,6 +57,7 @@ public sealed partial class AppSettings : ObservableObject
                 settings.BatteryFlyouts = data.BatteryFlyouts ?? settings.BatteryFlyouts;
                 settings.FastPairPopups = data.FastPairPopups ?? settings.FastPairPopups;
                 settings.LogProtocolTraffic = data.LogProtocolTraffic ?? settings.LogProtocolTraffic;
+                settings.Window = data.Window;
                 settings.FastPairModels = new(data.FastPairModels ?? [], StringComparer.OrdinalIgnoreCase);
             }
         }
@@ -89,7 +93,7 @@ public sealed partial class AppSettings : ObservableObject
             _unreadable = false;
 
             // Written next to the old file and then swapped, so a crash or power cut never leaves half a file.
-            var data = new Data(ConnectionFlyouts, ModeFlyouts, BatteryFlyouts, FastPairPopups, LogProtocolTraffic, FastPairModels);
+            var data = new Data(ConnectionFlyouts, ModeFlyouts, BatteryFlyouts, FastPairPopups, LogProtocolTraffic, FastPairModels, Window);
             string temporary = _path + ".tmp";
             using (var file = File.Create(temporary))
             {
@@ -111,5 +115,6 @@ public sealed partial class AppSettings : ObservableObject
         bool? BatteryFlyouts,
         bool? FastPairPopups,
         bool? LogProtocolTraffic,
-        Dictionary<string, string>? FastPairModels);
+        Dictionary<string, string>? FastPairModels,
+        WindowPlacement? Window);
 }

@@ -109,7 +109,7 @@ public partial class App : Application
     private MainWindow CreateMainWindow()
     {
         var window = new MainWindow { DataContext = _mainViewModel };
-        window.FitToScreen();
+        WindowMemory.Attach(window, _settings);
         window.Closing += MainWindow.HideInsteadOfClosing;
         return window;
     }
