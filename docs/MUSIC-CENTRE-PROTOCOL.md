@@ -4,7 +4,7 @@ Sony devices from before Sound Connect were controlled by an app called SongPal,
 
 **Where this comes from.** No public description of these Bluetooth protocols was found. (The public [python-songpal](https://github.com/rytilahti/python-songpal) project covers a different interface, JSON over Wi-Fi.) The facts here, such as identifiers, message layouts and the order of steps, were read from the Music Center app for Android 7.7.0. No code or text from the app is included in OpenSSC.
 
-**What is confirmed.** The Tandem service UUID is advertised by a real ULT FIELD 7 and WH-1000XM4, which OpenSSC controls through Sound Connect instead. Nothing else here has been checked against a device yet.
+**What is confirmed.** The Tandem service UUID is advertised by a real ULT FIELD 7 and WH-1000XM4, which OpenSSC controls through Sound Connect instead. An HT-MT300 has been used with OpenSSC over Tandem 5.000. It offers no service of its own and opens the channel to the PC. The opening messages, the setting tree, reading values, and changing sound settings, mute and the source work as described below. **MC1 has never been tried on a device**, and neither have the parts of Tandem that an HT-MT300 doesn't have.
 
 All numbers are hexadecimal unless noted, and big-endian. "Text" means a length byte followed by UTF-8.
 
@@ -20,7 +20,7 @@ Some host stacks report UUIDs byte-reversed. The app tries MC1 before Tandem. A 
 
 ## Framing
 
-The same as Sound Connect: start and end markers, escaping, checksum, sequence bit and acknowledgements. Only the frame type differs: `00` for Tandem, `02` for MC1. Types 10 higher need no acknowledgement. An HT-MT300 declares a payload length one byte longer than what it sends in its opening message, with a correct checksum. An acknowledgement carrying the same sequence bit as the frame just sent is a late one and must be ignored. Music Center resends up to ten times.
+The same as Sound Connect: start and end markers, escaping, checksum, sequence bit and acknowledgements. Only the frame type differs: `00` for Tandem, `02` for MC1. Types `10` higher need no acknowledgement. An HT-MT300 declares a payload length one byte longer than what it sends in its opening message, with a correct checksum. An acknowledgement carrying the same sequence bit as the frame just sent is a late one and must be ignored. Music Center resends up to ten times.
 
 ## Tandem
 

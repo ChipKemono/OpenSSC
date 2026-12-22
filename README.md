@@ -27,7 +27,7 @@ Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look, Mica wi
 | Battery & power | Battery per device, earbud and case; automatic power off; battery care; power saving; STAMINA mode / extended battery life; auto standby; connect from standby; touch-panel light; USB-port moisture; turn off; reset |
 | System | Voice prompts and language, spoken battery level, power and effect sounds, settings the device describes itself, and an **About this device** panel listing every feature the device reported |
 
-Cards marked **Experimental** follow the published protocol description but haven't been confirmed on hardware yet. Every card appears only after the device has answered with its current value, so you never see a control the device doesn't report.
+Cards marked **Experimental** follow the published protocol description but haven't been confirmed on hardware yet. A card for a setting appears only after the device has answered with its current value, so you never see a setting the device doesn't report. A few cards for actions, such as turning the device off, have no value to wait for and appear when the device lists the feature.
 
 ### Supported devices
 
@@ -42,13 +42,13 @@ Every model on Sony's Sound Connect compatibility list (September 2026):
 
 OpenSSC also speaks the two protocols of Sony's older Music Center (SongPal) app, for devices such as the HT-MT300 and other HT- soundbars, SRS-X and SRS-XB speakers, GTK, MHC and CMT audio systems, and car stereos. There is no list of supported models: any paired device that offers one of these services over Bluetooth appears. Its page has what the device itself describes: volume, mute, subwoofer and rear level, input source, sound field, equaliser, system settings, battery, and turn off or restart.
 
-**This part has not been tested on hardware yet**, so all of its cards are marked Experimental. Playback buttons, music browsing, network set-up and firmware updates are not included. The protocols are described in [docs/MUSIC-CENTRE-PROTOCOL.md](docs/MUSIC-CENTRE-PROTOCOL.md).
+Of these devices only an **HT-MT300** has been tried (protocol version 5.000, one of the two protocols). Its settings load, and sound field, night mode, voice, mute, Sofa Mode, subwoofer volume and input source could be changed. Its Bluetooth connection ends a few seconds after it switches to another input. Everything else here is untested, so all of these cards are marked Experimental. Playback buttons, music browsing, network set-up and firmware updates are not included. The protocols are described in [docs/MUSIC-CENTRE-PROTOCOL.md](docs/MUSIC-CENTRE-PROTOCOL.md).
 
 While one of these devices is connected, OpenSSC pauses its scan for Fast Pair devices: an HT-MT300 kept losing its connection with the scan running.
 
 Some of these devices connect to a service on the PC instead of offering one. When a paired Sony device may need it, OpenSSC offers that service, and it accepts connections only from paired Sony devices in its list.
 
-Hardware-tested so far: **ULT FIELD 7** (firmware 3000). The WH-1000XM4 layouts come from public work. Reports from other models are very welcome; see [Diagnostics](#diagnostics).
+Hardware-tested so far: **ULT FIELD 7** (firmware 3000), and the HT-MT300 as described above. The WH-1000XM4 layouts come from public work. Reports from other models are very welcome; see [Diagnostics](#diagnostics).
 
 ## Build and run
 
