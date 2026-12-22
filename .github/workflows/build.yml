@@ -1,0 +1,51 @@
+# Builds everything, runs every test and reports coverage. OpenSSC runs on Windows only, so that is
+# the only system here. The tests use simulated devices and need no Bluetooth adapter.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build OpenSSC.sln -c Release -warnaserror
+      - name: Test
+        shell: pwsh
+        run: |
+          ./tools/Test-Coverage.ps1 -Configuration Release
+          $exit = $LASTEXITCODE
+          if (Test-Path TestResults/coverage/coverage.md) { Get-Content TestResults/coverage/coverage.md >> $env:GITHUB_STEP_SUMMARY }
+          exit $exit
+      - name: Known vulnerabilities in packages
+        shell: pwsh
+        run: |
+          dotnet list OpenSSC.sln package --vulnerable --include-transitive | Tee-Object -Variable report
+          if ($report -match 'has the following vulnerable packages') { exit 1 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: |
+            TestResults/coverage
+            tests/OpenSSC.App.Tests/snapshots
+          if-no-files-found: ignore

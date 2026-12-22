@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="coverlet.MTP" />
     <PackageReference Include="Avalonia.Headless" />
   </ItemGroup>
   <ItemGroup>
