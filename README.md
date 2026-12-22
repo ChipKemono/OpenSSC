@@ -58,7 +58,7 @@ Requires Windows 10 2004 or later (Windows 11 recommended) and the .NET 10 SDK.
 dotnet run --project src\OpenSSC
 ```
 
-Try it without hardware. Demo mode shows seven simulated devices and never touches Bluetooth or your saved settings:
+Try it without hardware. Demo mode shows seven simulated devices and never touches Bluetooth, your saved settings or the log. It can run next to the real app:
 
 ```powershell
 dotnet run --project src\OpenSSC -- --demo

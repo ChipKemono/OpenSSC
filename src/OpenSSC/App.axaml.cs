@@ -56,8 +56,9 @@ public partial class App : Application
 
     private void StartServices()
     {
-        // Demo mode keeps its settings in memory so it never changes the real ones.
+        // Demo mode never changes the real settings: its own are kept in memory, and it leaves Start with Windows alone.
         _settings = Program.Options.Demo ? new AppSettings() : AppSettings.Load();
+        var startup = Program.Options.Demo ? null : StartupRegistration.ForThisApp();
         Log.TraceEnabled = _settings.LogProtocolTraffic;
         _settings.PropertyChanged += (_, e) =>
         {
@@ -83,7 +84,7 @@ public partial class App : Application
             };
         }
 
-        var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, _exit.RunAsync, StartupRegistration.ForThisApp());
+        var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, _exit.RunAsync, startup);
         _mainViewModel = new MainWindowViewModel(_registry, settingsViewModel);
         _ = _registry.StartAsync();
     }
@@ -143,7 +144,7 @@ public partial class App : Application
     /// <summary>A second launch signals this instance to show its window, then exits.</summary>
     private void ListenForSecondInstance()
     {
-        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
+        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Program.Options.ShowEventName);
         var thread = new Thread(() =>
         {
             while (_showSignal.WaitOne())

@@ -12,13 +12,19 @@ public sealed record StartupOptions(bool StartInBackground, bool Demo)
     public static StartupOptions Parse(string[] args) => new(
         args.Contains("--background", StringComparer.OrdinalIgnoreCase),
         args.Contains("--demo", StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>Held while OpenSSC runs, so it runs once.</summary>
+    public string MutexName => Named("OpenSSC.SingleInstance");
+
+    /// <summary>Set by a second launch, to ask the running one to show its window.</summary>
+    public string ShowEventName => Named("OpenSSC.ShowMainWindow");
+
+    /// <summary>Demo mode runs alongside the real OpenSSC, so each has its own names.</summary>
+    private string Named(string name) => $@"Local\{name}{(Demo ? ".Demo" : "")}";
 }
 
 public static class Program
 {
-    public const string ShowEventName = @"Local\OpenSSC.ShowMainWindow";
-    private const string MutexName = @"Local\OpenSSC.SingleInstance";
-
     public static StartupOptions Options { get; private set; } = new(false, false);
 
     [STAThread]
@@ -26,16 +32,16 @@ public static class Program
     {
         Options = StartupOptions.Parse(args);
 
-        // Demo mode runs alongside a real instance; a real instance is a single one.
-        using var mutex = new Mutex(true, Options.Demo ? MutexName + ".Demo" : MutexName, out bool firstInstance);
+        using var mutex = new Mutex(true, Options.MutexName, out bool firstInstance);
         if (!firstInstance)
         {
             // Already running (probably in the notification area): ask it to show its window.
-            if (!Options.Demo && EventWaitHandle.TryOpenExisting(ShowEventName, out var show)) show.Set();
+            if (EventWaitHandle.TryOpenExisting(Options.ShowEventName, out var show)) show.Set();
             return 0;
         }
 
-        Log.AddSink(new FileLogSink());
+        // Not in demo mode: the log is for problems with real devices, and the real OpenSSC may be writing to it.
+        if (!Options.Demo) Log.AddSink(new FileLogSink());
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             Log.Error("Unhandled exception", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) =>

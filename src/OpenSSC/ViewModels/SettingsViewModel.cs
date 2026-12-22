@@ -6,7 +6,7 @@ using OpenSSC.Services;
 namespace OpenSSC.ViewModels;
 
 /// <summary>The app's own settings page.</summary>
-/// <param name="startup">Null when starting with Windows can't be changed.</param>
+/// <param name="startup">Null in demo mode, which can't change whether OpenSSC starts with Windows.</param>
 public sealed partial class SettingsViewModel(
     AppSettings settings, Action<DeviceNotice> showFlyout, Func<Task> quit, StartupRegistration? startup = null) : ObservableObject
 {
@@ -17,6 +17,10 @@ public sealed partial class SettingsViewModel(
     public AppSettings Settings { get; } = settings;
 
     public bool CanStartWithWindows => startup is not null;
+
+    public string StartWithWindowsDescription => CanStartWithWindows
+        ? "Start in the notification area when you sign in, so flyouts work right away"
+        : "Not available in demo mode";
 
     public bool StartWithWindows
     {

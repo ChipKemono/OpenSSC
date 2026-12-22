@@ -86,7 +86,7 @@ public class StartWithWindowsTests
     }
 
     [Fact]
-    public async Task The_switch_is_disabled_when_there_is_nothing_to_change()
+    public async Task The_switch_is_disabled_in_demo_mode()
     {
         await using var session = HeadlessUnitTestSession.StartNew(typeof(TestAppBuilder));
         await session.Dispatch(() =>
@@ -97,6 +97,7 @@ public class StartWithWindowsTests
             Dispatcher.UIThread.RunJobs();
             Assert.False(SwitchOf(view).IsEffectivelyEnabled);
             Assert.False(SwitchOf(view).IsChecked);
+            Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Not available in demo mode");
             window.Close();
         }, TestContext.Current.CancellationToken);
     }

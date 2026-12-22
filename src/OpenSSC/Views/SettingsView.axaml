@@ -48,7 +48,7 @@
 
       <TextBlock Classes="SectionHeader" Text="App" />
       <c:FASettingsExpander Header="Start with Windows"
-                            Description="Start in the notification area when you sign in, so flyouts work right away">
+                            Description="{Binding StartWithWindowsDescription}">
         <c:FASettingsExpander.IconSource>
           <c:FAFontIconSource Glyph="&#xE7E8;" FontFamily="{StaticResource IconFont}" />
         </c:FASettingsExpander.IconSource>
