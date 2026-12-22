@@ -57,6 +57,15 @@ public class FrameDecoderTests
     }
 
     [Fact]
+    public void FrameThatNeverEnds_IsDroppedAndTheNextOneRead()
+    {
+        var decoder = new FrameDecoder();
+        Assert.Empty(decoder.Feed([0x3E, .. new byte[FrameDecoder.MaxBodyLength + 10]]));
+        Assert.Equal(1, decoder.MalformedFrames);
+        Assert.Equal("0C/0/0600", Show(decoder.Feed(Hex("3E 0C 00 00000002 0600 14 3C"))));
+    }
+
+    [Fact]
     public void RandomFrames_SurviveRandomSplitting()
     {
         var random = new Random(20261222);

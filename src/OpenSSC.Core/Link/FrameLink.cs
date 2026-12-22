@@ -165,8 +165,11 @@ public sealed class FrameLink : IAsyncDisposable
                 // would otherwise leave no trace.
                 if (_lastReceived is null && !IsSynchronised)
                     Log.Trace($"[{_tag}] RX bytes {Convert.ToHexString(buffer, 0, read)}");
+                int malformed = _decoder.MalformedFrames;
                 foreach (var frame in _decoder.Feed(buffer.AsSpan(0, read)))
                     await HandleFrameAsync(frame).ConfigureAwait(false);
+                if (_decoder.MalformedFrames != malformed)
+                    Log.Warn($"[{_tag}] dropped {_decoder.MalformedFrames - malformed} damaged frame(s), {_decoder.MalformedFrames} on this connection");
             }
         }
         catch (OperationCanceledException) { }

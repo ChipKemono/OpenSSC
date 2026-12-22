@@ -6,11 +6,17 @@ namespace OpenSSC.Core.Framing;
 /// </summary>
 public sealed class FrameDecoder
 {
+    /// <summary>
+    /// Far more than any real message; the largest is an MC1 device's whole settings tree. Without a
+    /// limit, a stream that lost its end marker would be collected for as long as it lasts.
+    /// </summary>
+    public const int MaxBodyLength = 1024 * 1024;
+
     private readonly List<byte> _body = new(256);
     private bool _inFrame;
     private bool _escaped;
 
-    /// <summary>Frames dropped because their length or checksum did not add up.</summary>
+    /// <summary>Frames dropped because their length or checksum did not add up, or because they never ended.</summary>
     public int MalformedFrames { get; private set; }
 
     public IReadOnlyList<Frame> Feed(ReadOnlySpan<byte> data)
@@ -38,6 +44,13 @@ public sealed class FrameDecoder
             if (b == FrameEncoder.EscapeMarker)
             {
                 _escaped = true;
+                continue;
+            }
+            if (_body.Count == MaxBodyLength)
+            {
+                _inFrame = false;
+                MalformedFrames++;
+                _body.Clear();
                 continue;
             }
             _body.Add(_escaped ? (byte)(b | FrameEncoder.EscapeMask) : b);

@@ -39,7 +39,7 @@ public sealed class FeatureContext(
     /// declared nothing at all (then every feature probes, and shows itself only if the device answers).
     /// </summary>
     public bool Supports(ControlTable table, params ReadOnlySpan<byte> ids) =>
-        !Capabilities.IsKnown || Capabilities.HasAny(table, ids);
+        !Capabilities.IsKnownFor(table) || Capabilities.HasAny(table, ids);
 
     /// <summary>The first of <paramref name="ids"/> the device declared, in the order given.</summary>
     public byte? FirstSupported(ControlTable table, params ReadOnlySpan<byte> ids)

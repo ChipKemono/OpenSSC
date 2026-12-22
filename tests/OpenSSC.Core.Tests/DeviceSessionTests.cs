@@ -105,6 +105,45 @@ public class DeviceSessionTests
         Assert.Equal(new DeviceIdentity(null, null, null, null), session.Identity);
     }
 
+    [Fact]
+    public async Task NoCapabilityListForTable2_LeavesItsFeaturesToProbing()
+    {
+        Answer([.. Gen2.Where(a => a.Item1 != "0E:0600")]);
+        await using var session = Session();
+        var ready = session.InitializeAsync(Ct);
+        await _clock.PassAsync(Settle);
+        await _clock.PassAsync(Reply);
+        await ready;
+        Assert.True(session.Capabilities.IsKnownFor(ControlTable.Table1));
+        Assert.False(session.Capabilities.IsKnownFor(ControlTable.Table2));
+    }
+
+    [Fact]
+    public async Task ChannelClosesDuringSetUp_FailsAtOnce()
+    {
+        await using var session = Session();
+        var ready = session.InitializeAsync(Ct);
+        await _clock.PassAsync(Settle);
+        await _clock.ArmedAsync(Reply);
+        _device.Close();
+        // The clock stands still, so this finishes only if closing ends the wait.
+        await Assert.ThrowsAsync<SessionException>(() => ready.WaitAsync(TimeSpan.FromSeconds(5), Ct));
+    }
+
+    [Fact]
+    public async Task CancelledSetUp_StopsAskingAndNeverBecomesOperational()
+    {
+        await using var session = Session();
+        using var cancel = new CancellationTokenSource();
+        var ready = session.InitializeAsync(cancel.Token);
+        await _clock.PassAsync(Settle);
+        await _clock.ArmedAsync(Reply);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ready.WaitAsync(TimeSpan.FromSeconds(5), Ct));
+        Assert.Equal("0C:0000", Asked);
+        Assert.NotEqual(SessionState.Operational, session.State);
+    }
+
     [Theory]
     [InlineData(1, "")]
     [InlineData(2, "")]

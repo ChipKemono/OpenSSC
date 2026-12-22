@@ -16,9 +16,12 @@ namespace OpenSSC.Core.Sessions;
 /// </summary>
 public sealed class DeviceSession : IDeviceChannel, IDeviceSession
 {
+    private const string ClosedDuringSetUp = "The device closed the control channel during set-up.";
+
     private readonly FrameLink _link;
     private readonly SessionOptions _options;
     private readonly List<PendingRequest> _pending = [];
+    private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public DeviceSession(IByteTransport transport, ProtocolGeneration? generationHint, string tag, SessionOptions? options = null)
     {
@@ -27,7 +30,12 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         Generation = generationHint ?? ProtocolGeneration.Gen2;
         _link = new FrameLink(transport, tag, _options.AckTimeout, _options.Time);
         _link.FrameReceived += OnFrame;
-        _link.Closed += () => { State = SessionState.NoLink; Closed?.Invoke(); };
+        _link.Closed += () =>
+        {
+            State = SessionState.NoLink;
+            _closed.TrySetResult();
+            Closed?.Invoke();
+        };
     }
 
     public string Tag { get; }
@@ -54,7 +62,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         // C → D: protocol information. Ask twice: the first frame after opening is sometimes ignored.
         ProtocolMessage? info = null;
         for (int attempt = 0; attempt < 2 && info is null && IsOpen; attempt++)
-            info = await RequestAsync(ControlTable.Table1, [ProtocolInfoQuery, 0x00],
+            info = await AskAsync(ControlTable.Table1, [ProtocolInfoQuery, 0x00],
                 m => m.Table == ControlTable.Table1 && m.Id == ProtocolInfoReply, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (info is null)
             throw new SessionException("The device did not answer the protocol query.");
@@ -69,7 +77,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
 
         // D → E: capability lists. Table 2 has its own list on generation 2 only.
         var capabilities = new List<Capability>();
-        bool known = false;
+        bool known = false, table2Known = true;
         var table1 = await RequestCapabilitiesAsync(ControlTable.Table1, cancellationToken).ConfigureAwait(false);
         if (table1 is not null)
         {
@@ -79,9 +87,11 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         if (Generation == ProtocolGeneration.Gen2 && ProtocolInfo.Table2Available)
         {
             var table2 = await RequestCapabilitiesAsync(ControlTable.Table2, cancellationToken).ConfigureAwait(false);
+            table2Known = table2 is not null;
             if (table2 is not null) capabilities.AddRange(table2);
+            else Log.Warn($"[{Tag}] no capability list for table 2; its features will be probed");
         }
-        Capabilities = new CapabilitySet(capabilities, known);
+        Capabilities = new CapabilitySet(capabilities, known, table2Known);
         State = SessionState.CapabilitiesKnown;
         Log.Info(known
             ? $"[{Tag}] capabilities: {string.Join(" ", capabilities.Select(c => $"{(c.Table == ControlTable.Table1 ? "" : "T2:")}{c.Id:X2}"))}"
@@ -90,25 +100,34 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         // E → F: identity. Feature state is read by the features themselves once they exist.
         string? model = await RequestTextAsync(0x01, cancellationToken).ConfigureAwait(false);
         string? firmware = await RequestTextAsync(0x02, cancellationToken).ConfigureAwait(false);
-        var series = await RequestAsync(ControlTable.Table1, [DeviceInfoQuery, 0x03],
+        var series = await AskAsync(ControlTable.Table1, [DeviceInfoQuery, 0x03],
             m => m.Id == DeviceInfoReply && m.SubFunction == 0x03, TimeSpan.FromSeconds(1.5), cancellationToken).ConfigureAwait(false);
         Identity = new DeviceIdentity(model, firmware, series?.ByteAt(2), series?.ByteAt(3));
         Log.Info($"[{Tag}] model \"{model}\", firmware \"{firmware}\"");
 
-        if (!IsOpen) throw new SessionException("The device closed the control channel during set-up.");
+        if (!IsOpen) throw new SessionException(ClosedDuringSetUp);
         State = SessionState.Operational;
+    }
+
+    /// <summary>A request during set-up, which has no reason to go on once it is cancelled or the channel has closed.</summary>
+    private async Task<ProtocolMessage?> AskAsync(ControlTable table, byte[] payload, Func<ProtocolMessage, bool> isReply,
+        TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        var reply = await RequestAsync(table, payload, isReply, timeout, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return reply is null && !IsOpen ? throw new SessionException(ClosedDuringSetUp) : reply;
     }
 
     private async Task<IReadOnlyList<Capability>?> RequestCapabilitiesAsync(ControlTable table, CancellationToken ct)
     {
-        var reply = await RequestAsync(table, [CapabilityListQuery, 0x00],
+        var reply = await AskAsync(table, [CapabilityListQuery, 0x00],
             m => m.Table == table && m.Id == CapabilityListReply, cancellationToken: ct).ConfigureAwait(false);
         return reply is null ? null : CapabilityParser.Parse(reply, Generation);
     }
 
     private async Task<string?> RequestTextAsync(byte subFunction, CancellationToken ct)
     {
-        var reply = await RequestAsync(ControlTable.Table1, [DeviceInfoQuery, subFunction],
+        var reply = await AskAsync(ControlTable.Table1, [DeviceInfoQuery, subFunction],
             m => m.Id == DeviceInfoReply && m.SubFunction == subFunction, cancellationToken: ct).ConfigureAwait(false);
         return reply is null ? null : PayloadReader.ReadPrefixedString(reply.Payload, 2);
     }
@@ -124,7 +143,9 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         try
         {
             if (!await SendAsync(table, payload, cancellationToken).ConfigureAwait(false)) return null;
-            return await request.Reply.Task.WaitAsync(timeout ?? _options.ReplyTimeout, _options.Time, cancellationToken).ConfigureAwait(false);
+            var finished = await Task.WhenAny(request.Reply.Task, _closed.Task)
+                .WaitAsync(timeout ?? _options.ReplyTimeout, _options.Time, cancellationToken).ConfigureAwait(false);
+            return finished == request.Reply.Task ? await request.Reply.Task.ConfigureAwait(false) : null;
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
         {
