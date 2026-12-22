@@ -12,12 +12,6 @@ using OpenSSC.ViewModels.Features.Sound;
 
 namespace OpenSSC.ViewModels.Features;
 
-/// <summary>
-/// Decides which cards a device gets, from the capabilities it declared when it connected
-/// (spec §5.1). This is the one place that maps capabilities to features: to support a new
-/// setting, add its view-model here (or a definition to <see cref="SettingDefinitions"/>).
-/// <para>Within a tab, cards appear in the order they are created here.</para>
-/// </summary>
 /// <summary>How OpenSSC covers one declared capability.</summary>
 public enum CapabilitySupport
 {
@@ -31,6 +25,13 @@ public enum CapabilitySupport
     NotSupported,
 }
 
+/// <summary>
+/// Decides which cards a device gets, from the capabilities it declared when it connected
+/// (spec §5.1). This is the one place that maps capabilities to features: to support a new
+/// setting, add its view-model here (or a definition to <see cref="SettingDefinitions"/>), and its
+/// capability to <see cref="IsHandled"/>.
+/// <para>Within a tab, cards appear in the order they are created here.</para>
+/// </summary>
 public static class FeatureCatalog
 {
     private const ControlTable T1 = ControlTable.Table1;
@@ -141,7 +142,7 @@ public static class FeatureCatalog
                 or 0xF2 or 0xF3 or 0xF8 or 0xF9 or 0xFC or 0xFE,
             (ProtocolGeneration.Gen2, T2) => id is 0x23 or 0x30 or 0x32 or 0x33 or 0x70 or 0x73 or 0xFC,
             _ => id is 0x11 or 0x12 or 0x13 or 0x15 or 0x18 or 0x21 or 0x38 or (>= 0x51 and <= 0x53) or (>= 0x61 and <= 0x63)
-                or 0x81 or (>= 0xD1 and <= 0xD3) or 0xF4 or 0xF5 or 0xF6,
+                or 0x81 or (>= 0xD1 and <= 0xD4) or 0xF4 or 0xF5 or 0xF6,
         };
     }
 }

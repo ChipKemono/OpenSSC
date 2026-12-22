@@ -54,10 +54,13 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(DisplayDescription))] private string? _unavailableReason;
 
+    /// <summary>What went wrong with the last change, until the next one works.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(DisplayDescription))] private string? _problem;
+
     public bool IsUnavailableNow => !IsEnabled;
 
-    /// <summary>The description, or why the setting is unavailable right now.</summary>
-    public string? DisplayDescription => !IsEnabled && UnavailableReason is not null ? UnavailableReason : Description;
+    /// <summary>The description, unless there is something to say about the setting right now.</summary>
+    public string? DisplayDescription => Problem ?? (!IsEnabled && UnavailableReason is not null ? UnavailableReason : Description);
 
     /// <summary>Queries to send when the session starts. Replies arrive through <see cref="Receive"/>.</summary>
     public abstract IEnumerable<OutgoingMessage> InitialQueries();
@@ -98,9 +101,18 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
 
     private async Task<bool> SendAndLogAsync(ControlTable table, byte[] payload)
     {
-        bool ok = await Context.Channel.SendAsync(table, payload);
-        if (!ok) Log.Warn($"[{Context.DeviceName}] {Title}: device did not acknowledge {LogText.Brief(payload)}");
-        return ok;
+        if (await Context.Channel.SendAsync(table, payload))
+        {
+            Problem = null;
+            return true;
+        }
+        Log.Warn($"[{Context.DeviceName}] {Title}: device did not acknowledge {LogText.Brief(payload)}");
+        if (Context.SessionEnded.IsCancellationRequested) return false;
+        // The card shows what the user chose, and the device may not have it: read back what it has.
+        Problem = $"{Context.DeviceName} didn't answer. The change may not have been made.";
+        foreach (var query in InitialQueries())
+            if (!await Context.Channel.SendAsync(query.Table, query.Payload)) break;
+        return false;
     }
 
     /// <summary>Records that we just changed this setting, so the device's echo doesn't raise a flyout.</summary>

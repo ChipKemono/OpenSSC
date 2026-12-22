@@ -96,7 +96,7 @@ public sealed partial class NoiseControlViewModel : FeatureViewModel
         SelectedMode = Modes.FirstOrDefault(o => o.Mode == state.Mode);
         VoiceFocus = state.VoiceFocus;
         if (state.AmbientLevel > 20) AmbientLevelMaximum = 255;
-        if (state.AmbientLevel > 0) AmbientLevel = state.AmbientLevel;
+        if (state.AmbientLevel > 0 && !_levelWrite.IsPending) AmbientLevel = state.AmbientLevel; // the user is moving the slider
         if (state.Strength is { } strength) SelectedStrength = Strengths.Find(strength) ?? new ValueOption(strength, Strengths.LabelFor(strength));
         if (state.AdaptationState is { } adaptation) AdaptationOn = adaptation != NoiseControlValues.AdaptationOff;
         if (state.AdaptationSensitivity is { } sensitivity) SelectedSensitivity = AdaptationSensitivities.Find(sensitivity);

@@ -60,7 +60,7 @@ public sealed partial class PlaybackViewModel : FeatureViewModel
         else if (_volumeAddress.IsParameter(message) && message.HasBytes(3))
         {
             _lastVolume = message;
-            Volume = Math.Min(message[2], VolumeMaximum);
+            if (!_write.IsPending) Volume = Math.Min(message[2], VolumeMaximum); // the user is moving the slider
             HasMute = _withMute && message.HasBytes(4);
             if (HasMute) IsMuted = message[3] == 0x01;
             HasVolume = IsAvailable = true;

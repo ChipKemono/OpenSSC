@@ -45,10 +45,11 @@ public sealed partial class CallSettingsViewModel : FeatureViewModel
         else if (Address.IsParameter(message) && message.HasBytes(3))
         {
             _last = message;
-            OwnVoiceLevel = Math.Min(message[2], OwnVoiceMaximum);
             HasCallVolume = message.HasBytes(4);
-            if (HasCallVolume) CallVolume = Math.Min(message[3], CallVolumeMaximum);
             IsAvailable = true;
+            if (_write.IsPending) return; // the user is moving a slider
+            OwnVoiceLevel = Math.Min(message[2], OwnVoiceMaximum);
+            if (HasCallVolume) CallVolume = Math.Min(message[3], CallVolumeMaximum);
         }
     }
 

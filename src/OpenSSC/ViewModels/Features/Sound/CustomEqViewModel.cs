@@ -58,8 +58,9 @@ public sealed partial class CustomEqViewModel : FeatureViewModel
         else if (CustomEqCodec.DecodeBands(message) is { Length: > 0 } steps)
         {
             EnsureBands(steps.Length);
-            for (int i = 0; i < Bands.Count; i++) Bands[i].SetSilently(steps[i] - Centre);
             IsAvailable = true;
+            if (_write.IsPending && Bands.Count == steps.Length) return; // the user is moving a slider
+            for (int i = 0; i < Bands.Count; i++) Bands[i].SetSilently(steps[i] - Centre);
         }
     }
 

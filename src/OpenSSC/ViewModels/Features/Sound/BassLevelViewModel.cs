@@ -46,7 +46,7 @@ public sealed partial class BassLevelViewModel : FeatureViewModel
         }
         else if (_address.IsParameter(message) && message.HasBytes(3))
         {
-            Level = Math.Clamp(unchecked((sbyte)message[2]), Minimum, Maximum);
+            if (!_write.IsPending) Level = Math.Clamp(unchecked((sbyte)message[2]), Minimum, Maximum); // the user is moving the slider
             IsAvailable = true;
         }
     }

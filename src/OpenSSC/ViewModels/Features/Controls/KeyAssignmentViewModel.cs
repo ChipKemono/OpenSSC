@@ -40,7 +40,7 @@ public sealed partial class KeyViewModel : ObservableObject
 public sealed class KeyAssignmentViewModel : FeatureViewModel
 {
     private readonly SettingAddress _address;
-    private ProtocolMessage? _last;
+    private ProtocolMessage? _last, _lastStatus;
 
     public KeyAssignmentViewModel(FeatureContext context)
         : base(context, FeatureSection.Controls, "Buttons and touch controls", Glyphs.Touch)
@@ -68,7 +68,8 @@ public sealed class KeyAssignmentViewModel : FeatureViewModel
     {
         if (_address.IsStatus(message) && message.HasBytes(3))
         {
-            for (int i = 0; i < Keys.Count && 2 + i < message.Length; i++) Keys[i].IsEnabled = message[2 + i] == 0x00;
+            _lastStatus = message;
+            ApplyStatus();
             return;
         }
         if (!_address.IsParameter(message) || !message.HasBytes(3)) return;
@@ -95,7 +96,15 @@ public sealed class KeyAssignmentViewModel : FeatureViewModel
             key.Selected = option;
             key.Silent = false;
         }
+        ApplyStatus();
         IsAvailable = true;
+    }
+
+    /// <summary>Which keys can be changed. The first status arrives before the device has said which keys there are.</summary>
+    private void ApplyStatus()
+    {
+        if (_lastStatus is not { } status) return;
+        for (int i = 0; i < Keys.Count && 2 + i < status.Length; i++) Keys[i].IsEnabled = status[2 + i] == 0x00;
     }
 
     private IEnumerable<ValueOption> BaseOptions() =>

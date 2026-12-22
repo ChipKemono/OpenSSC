@@ -22,6 +22,7 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
     private int _rawMax = 20;
     private int? _reportedSteps;
     private bool _devicePresetList;
+    private byte _editedPreset = EqualizerValues.PresetCustom;
 
     public EqualizerViewModel(FeatureContext context)
         : base(context, FeatureSection.Sound, "Equaliser", Glyphs.Equalizer)
@@ -82,6 +83,7 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
             return;
         }
         if (!Address.IsParameter(message) || EqualizerCodec.Decode(message, Context.Generation) is not { } state) return;
+        if (_write.IsPending) return; // the user is moving a slider; the device reports again after the write
 
         var previous = SelectedPreset;
         SelectedPreset = PresetOption(state.Preset);
@@ -138,6 +140,7 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
     partial void OnSelectedPresetChanged(ValueOption? value)
     {
         if (IsApplyingDeviceState || value is null) return;
+        _write.Flush(); // bands moved just before belong to the preset they were moved in
         _ = SelectPresetAsync(value.Code);
     }
 
@@ -161,15 +164,15 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
         // Band edits are only stored in the user's own curves, as in the official app.
         if (SelectedPreset is not { } preset || !EqualizerValues.IsUserPreset(preset.Code))
             ApplySilently(() => SelectedPreset = PresetOption(EqualizerValues.PresetCustom));
+        _editedPreset = SelectedPreset?.Code ?? EqualizerValues.PresetCustom;
         _write.Trigger();
     }
 
     private void WriteBands()
     {
         if (Bands.Count == 0) return;
-        byte preset = SelectedPreset?.Code ?? EqualizerValues.PresetCustom;
         var raw = Bands.Select(b => b.Value + _rawCentre).ToArray();
-        Send(Address.Table, EqualizerCodec.SetBands(_subFunction, preset, BassModeForWrite, raw));
+        Send(Address.Table, EqualizerCodec.SetBands(_subFunction, _editedPreset, BassModeForWrite, raw));
     }
 
     [RelayCommand]
