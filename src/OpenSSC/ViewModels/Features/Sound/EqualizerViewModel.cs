@@ -27,7 +27,7 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
         : base(context, FeatureSection.Sound, "Equaliser", Glyphs.Equalizer)
     {
         Description = "Pick a preset, or shape the sound yourself";
-        _write = new Debouncer(TimeSpan.FromMilliseconds(300), WriteBands);
+        _write = Debounce(TimeSpan.FromMilliseconds(300), WriteBands);
 
         if (context.IsGen2)
         {
@@ -179,6 +179,4 @@ public sealed partial class EqualizerViewModel : FeatureViewModel
         OnBandChanged();
         _write.Flush();
     }
-
-    public override void Dispose() => _write.Dispose();
 }

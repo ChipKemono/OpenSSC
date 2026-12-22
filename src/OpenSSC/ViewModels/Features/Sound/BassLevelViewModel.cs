@@ -18,7 +18,7 @@ public sealed partial class BassLevelViewModel : FeatureViewModel
     {
         Description = "Adds or removes low-frequency punch";
         _address = new SettingAddress(ControlTable.Table1, MessageGroups.Gen2Table1.Equalizer, context.IsGen2 ? (byte)0x01 : (byte)0x02);
-        _write = new Debouncer(TimeSpan.FromMilliseconds(250), () =>
+        _write = Debounce(TimeSpan.FromMilliseconds(250), () =>
             Send(_address.Table, _address.Build(Operation.ParameterSet, unchecked((byte)(sbyte)Level))));
         IsExperimental = context.IsGen2;
     }
@@ -55,6 +55,4 @@ public sealed partial class BassLevelViewModel : FeatureViewModel
     {
         if (!IsApplyingDeviceState) _write.Trigger();
     }
-
-    public override void Dispose() => _write.Dispose();
 }

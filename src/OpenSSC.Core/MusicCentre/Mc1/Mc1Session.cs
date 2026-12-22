@@ -43,7 +43,7 @@ public sealed class Mc1Session : MusicCentreSession
     protected override async Task HandshakeAsync(CancellationToken cancellationToken)
     {
         var ct = cancellationToken;
-        if (Options.SettleDelay > TimeSpan.Zero) await Task.Delay(Options.SettleDelay, ct).ConfigureAwait(false);
+        if (Options.SettleDelay > TimeSpan.Zero) await Task.Delay(Options.SettleDelay, Options.Time, ct).ConfigureAwait(false);
 
         byte[]? protocol = null;
         for (int attempt = 0; attempt < 2 && protocol is null && IsOpen; attempt++)
@@ -105,7 +105,7 @@ public sealed class Mc1Session : MusicCentreSession
     {
         foreach (byte kind in wanted)
         {
-            var now = DateTime.Now;
+            var now = Options.Time.GetLocalNow();
             byte[]? payload = kind switch
             {
                 HostClock => [Mc1Message.HostInfoSet, kind, PayloadText.Bcd(now.Hour), PayloadText.Bcd(now.Minute), PayloadText.Bcd(now.Second)],

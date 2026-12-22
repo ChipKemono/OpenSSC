@@ -51,6 +51,9 @@ public sealed record DeviceIdentity(string? ModelName, string? FirmwareVersion, 
 /// <summary>Timing knobs for a session. Tests shorten them; the defaults suit real devices.</summary>
 public sealed record SessionOptions
 {
+    /// <summary>The clock behind every delay and time-out in the session and its connection.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// Pause after the channel opens. One public source saw a device ignore the very first frame
     /// sent straight after the RFCOMM channel opened (spec §6.1).

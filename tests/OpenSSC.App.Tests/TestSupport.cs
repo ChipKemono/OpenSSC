@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Simulation;
@@ -62,34 +61,5 @@ internal static class TestSupport
             if (DateTime.UtcNow > deadline) throw new TimeoutException("Condition not met in time.");
             await Task.Delay(15);
         }
-    }
-}
-
-/// <summary>A single-threaded synchronisation context standing in for the UI thread.</summary>
-internal sealed class SingleThreadContext : SynchronizationContext
-{
-    private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = new();
-
-    public override void Post(SendOrPostCallback d, object? state)
-    {
-        try { _queue.Add((d, state)); }
-        catch (InvalidOperationException) { /* late callback after the test finished */ }
-    }
-
-    public static Task RunAsync(Func<Task> body)
-    {
-        var done = new TaskCompletionSource();
-        var thread = new Thread(() =>
-        {
-            var context = new SingleThreadContext();
-            SetSynchronizationContext(context);
-            var task = body();
-            task.ContinueWith(_ => context._queue.CompleteAdding(), TaskScheduler.Default);
-            foreach (var (callback, state) in context._queue.GetConsumingEnumerable()) callback(state);
-            if (task.IsFaulted) done.SetException(task.Exception!.InnerExceptions);
-            else done.SetResult();
-        }) { IsBackground = true, Name = "test UI thread" };
-        thread.Start();
-        return done.Task;
     }
 }

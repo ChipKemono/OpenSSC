@@ -22,8 +22,8 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
         _control = control;
         _session = session;
         _context = context;
-        _numberWrite = new Debouncer(TimeSpan.FromMilliseconds(200), () => Write(new ControlWrite { Value = Number }));
-        _bandWrite = new Debouncer(TimeSpan.FromMilliseconds(300), () => Write(new ControlWrite { Bands = Bands.ToDictionary(b => b.Id, b => b.Slider.Value) }));
+        _numberWrite = new Debouncer(TimeSpan.FromMilliseconds(200), () => Write(new ControlWrite { Value = Number }), context.Time);
+        _bandWrite = new Debouncer(TimeSpan.FromMilliseconds(300), () => Write(new ControlWrite { Bands = Bands.ToDictionary(b => b.Id, b => b.Slider.Value) }), context.Time);
         foreach (var band in control.Bands)
             Bands.Add(new Band(band.Id, new EqBandViewModel(band.Label, (int)control.Minimum, (int)control.Maximum, OnBandChanged)));
         BandSliders = Bands.Select(b => b.Slider).ToArray();

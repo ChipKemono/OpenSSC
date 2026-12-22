@@ -4,10 +4,11 @@ namespace OpenSSC.ViewModels.Features;
 /// Runs an action once a burst of triggers has settled, on the thread that created it. Used so a
 /// slider being dragged sends one message when it stops, not one per pixel.
 /// </summary>
-public sealed class Debouncer(TimeSpan delay, Action action) : IDisposable
+public sealed class Debouncer(TimeSpan delay, Action action, TimeProvider? time = null) : IDisposable
 {
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
-    private Timer? _timer;
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private ITimer? _timer;
     private bool _pending;
 
     /// <summary>True between a trigger and the action it leads to.</summary>
@@ -17,7 +18,7 @@ public sealed class Debouncer(TimeSpan delay, Action action) : IDisposable
     {
         _pending = true;
         _timer?.Dispose();
-        _timer = new Timer(_ => Post(), null, delay, Timeout.InfiniteTimeSpan);
+        _timer = _time.CreateTimer(_ => Post(), null, delay, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Runs a pending action now.</summary>

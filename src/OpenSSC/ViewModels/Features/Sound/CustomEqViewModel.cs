@@ -20,7 +20,7 @@ public sealed partial class CustomEqViewModel : FeatureViewModel
         : base(context, FeatureSection.Sound, "Custom equaliser", Glyphs.Slider)
     {
         Description = "Shape the sound band by band";
-        _write = new Debouncer(TimeSpan.FromMilliseconds(300), WriteBands);
+        _write = Debounce(TimeSpan.FromMilliseconds(300), WriteBands);
     }
 
     public ObservableCollection<EqBandViewModel> Bands { get; } = new();
@@ -95,6 +95,4 @@ public sealed partial class CustomEqViewModel : FeatureViewModel
         foreach (var band in Bands) band.SetSilently(0);
         WriteBands();
     }
-
-    public override void Dispose() => _write.Dispose();
 }

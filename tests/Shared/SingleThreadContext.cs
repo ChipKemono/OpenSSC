@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 
-namespace OpenSSC.Core.Tests;
+namespace OpenSSC.Testing;
 
 /// <summary>
 /// A minimal single-threaded synchronisation context, standing in for the UI thread so that
-/// <see cref="Devices.DeviceConnection"/> runs exactly as it does in the app.
+/// <c>DeviceConnection</c> runs exactly as it does in the app.
 /// </summary>
 internal sealed class SingleThreadContext : SynchronizationContext
 {

@@ -24,7 +24,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         Tag = tag;
         _options = options ?? new SessionOptions();
         Generation = generationHint ?? ProtocolGeneration.Gen2;
-        _link = new FrameLink(transport, tag, _options.AckTimeout);
+        _link = new FrameLink(transport, tag, _options.AckTimeout, _options.Time);
         _link.FrameReceived += OnFrame;
         _link.Closed += () => { State = SessionState.NoLink; Closed?.Invoke(); };
     }
@@ -48,7 +48,7 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         State = SessionState.BearerOpen;
         _link.Start();
         if (_options.SettleDelay > TimeSpan.Zero)
-            await Task.Delay(_options.SettleDelay, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(_options.SettleDelay, _options.Time, cancellationToken).ConfigureAwait(false);
 
         // C → D: protocol information. Ask twice: the first frame after opening is sometimes ignored.
         ProtocolMessage? info = null;
@@ -123,10 +123,9 @@ public sealed class DeviceSession : IDeviceChannel, IDeviceSession
         try
         {
             if (!await SendAsync(table, payload, cancellationToken).ConfigureAwait(false)) return null;
-            var finished = await Task.WhenAny(request.Reply.Task, Task.Delay(timeout ?? _options.ReplyTimeout, cancellationToken)).ConfigureAwait(false);
-            return finished == request.Reply.Task ? request.Reply.Task.Result : null;
+            return await request.Reply.Task.WaitAsync(timeout ?? _options.ReplyTimeout, _options.Time, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
         {
             return null;
         }

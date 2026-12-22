@@ -86,7 +86,7 @@ public sealed class TandemSession : MusicCentreSession
         if (stepped) await SendAsync([TandemMessage.InitialLink, 0x01], ct).ConfigureAwait(false);       // host details follow
         else await SendAsync([TandemMessage.LauncherStatus, 0x02, 0x01], ct).ConfigureAwait(false);      // app in front, top screen
 
-        var now = DateTime.Now;
+        var now = Options.Time.GetLocalNow();
         await SendAsync([TandemMessage.Clock, PayloadText.Bcd(now.Hour), PayloadText.Bcd(now.Minute), PayloadText.Bcd(now.Second)], ct).ConfigureAwait(false);
         await SendAsync([TandemMessage.HostSettings, 0x00, 0x00, LanguageEnglish], ct).ConfigureAwait(false); // don't read messages or content aloud
         if (stepped) await SendAsync([TandemMessage.InitialLink, 0x02], ct).ConfigureAwait(false);       // device details, please
@@ -281,10 +281,10 @@ public sealed class TandemSession : MusicCentreSession
     /// </summary>
     private async Task CheckStillThereAsync()
     {
-        await Task.Delay(Options.SourceCheckDelay).ConfigureAwait(false);
+        await Task.Delay(Options.SourceCheckDelay, Options.Time).ConfigureAwait(false);
         if (!IsOpen || _version < NumberedSourcesVersion) return;
         byte[]? reply = null;
-        using var timeout = new CancellationTokenSource(SourceCheckTimeout);
+        using var timeout = new CancellationTokenSource(SourceCheckTimeout, Options.Time);
         try
         {
             reply = await RequestAsync([TandemMessage.CurrentSourceQuery, 0x00], p => p[0] == TandemMessage.CurrentSourceReply,

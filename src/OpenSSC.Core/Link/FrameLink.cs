@@ -22,6 +22,7 @@ public sealed class FrameLink : IAsyncDisposable
     private readonly IByteTransport _transport;
     private readonly string _tag;
     private readonly TimeSpan _ackTimeout;
+    private readonly TimeProvider _time;
     private readonly SemaphoreSlim _sendGate = new(1, 1);   // one outstanding acknowledged frame
     private readonly SemaphoreSlim _writeGate = new(1, 1);  // serialises raw writes (data and acks)
     private readonly CancellationTokenSource _cts = new();
@@ -32,11 +33,12 @@ public sealed class FrameLink : IAsyncDisposable
     private int _started;
     private int _closed;
 
-    public FrameLink(IByteTransport transport, string tag, TimeSpan? ackTimeout = null)
+    public FrameLink(IByteTransport transport, string tag, TimeSpan? ackTimeout = null, TimeProvider? time = null)
     {
         _transport = transport;
         _tag = tag;
         _ackTimeout = ackTimeout ?? DefaultAckTimeout;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>A data frame arrived (acknowledgements and resent duplicates are filtered out).</summary>
@@ -106,15 +108,17 @@ public sealed class FrameLink : IAsyncDisposable
                 Log.Trace($"[{_tag}] TX {FrameTypeName(frameType)} seq={_txSequence} {Convert.ToHexString(payload)}");
                 await WriteRawAsync(FrameEncoder.Encode(frameType, _txSequence, payload), ct).ConfigureAwait(false);
 
-                var finished = await Task.WhenAny(ack.Task, Task.Delay(_ackTimeout, ct)).ConfigureAwait(false);
-                if (finished == ack.Task && ack.Task.IsCompletedSuccessfully)
+                try
                 {
                     // The next new frame carries the sequence bit taken from this acknowledgement.
-                    _txSequence = ack.Task.Result;
+                    _txSequence = await ack.Task.WaitAsync(_ackTimeout, _time, ct).ConfigureAwait(false);
                     IsSynchronised = true;
                     return true;
                 }
-                Log.Warn($"[{_tag}] no acknowledgement for {Convert.ToHexString(payload)} (attempt {attempt})");
+                catch (TimeoutException)
+                {
+                    Log.Warn($"[{_tag}] no acknowledgement for {Convert.ToHexString(payload)} (attempt {attempt})");
+                }
             }
             return false;
         }

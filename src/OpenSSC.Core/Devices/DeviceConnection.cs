@@ -53,6 +53,7 @@ public sealed class DeviceConnection : IAsyncDisposable
 {
     private readonly SynchronizationContext _context;
     private readonly DeviceConnectionOptions _options;
+    private readonly TimeProvider _time;
     private CancellationTokenSource? _attemptCts;
     private CancellationTokenSource? _reconnectCts;
     private int _generation;
@@ -63,6 +64,7 @@ public sealed class DeviceConnection : IAsyncDisposable
     {
         Endpoint = endpoint;
         _options = options ?? new DeviceConnectionOptions();
+        _time = _options.Session.Time;
         _context = SynchronizationContext.Current ?? new SynchronizationContext();
         endpoint.ConnectionChanged += OnEndpointConnectionChanged;
     }
@@ -112,9 +114,9 @@ public sealed class DeviceConnection : IAsyncDisposable
             }
             try
             {
-                await Task.Delay(delay, ct);
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeout.CancelAfter(_options.OpenTimeout);
+                await Task.Delay(delay, _time, ct);
+                using var timer = new CancellationTokenSource(_options.OpenTimeout, _time);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct, timer.Token);
                 opened = await Endpoint.OpenControlTransportAsync(timeout.Token);
                 break;
             }
@@ -242,7 +244,7 @@ public sealed class DeviceConnection : IAsyncDisposable
 
     private async Task ReconnectLaterAsync(TimeSpan delay, CancellationToken ct)
     {
-        try { await Task.Delay(delay, ct); }
+        try { await Task.Delay(delay, _time, ct); }
         catch (OperationCanceledException) { return; }
         if (State == ConnectionState.Failed && Endpoint.IsConnected) await ConnectAsync();
     }

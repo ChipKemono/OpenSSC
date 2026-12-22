@@ -18,7 +18,7 @@ public sealed partial class CallSettingsViewModel : FeatureViewModel
     {
         Description = "Hear your own voice during calls, and set the call volume";
         IsExperimental = true;
-        _write = new Debouncer(TimeSpan.FromMilliseconds(250), Write);
+        _write = Debounce(TimeSpan.FromMilliseconds(250), Write);
     }
 
     public static bool AppliesTo(FeatureContext c) => c.IsGen2 && c.Supports(ControlTable.Table1, 0xF8);
@@ -70,6 +70,4 @@ public sealed partial class CallSettingsViewModel : FeatureViewModel
         if (HasCallVolume) payload[3] = (byte)CallVolume;
         Send(Address.Table, payload);
     }
-
-    public override void Dispose() => _write.Dispose();
 }

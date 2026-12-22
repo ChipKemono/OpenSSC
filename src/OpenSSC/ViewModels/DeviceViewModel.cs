@@ -31,6 +31,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     private static readonly TimeSpan BatteryPollInterval = TimeSpan.FromSeconds(60);
     private readonly DeviceConnection _connection;
     private readonly DeviceServices _services;
+    private readonly TimeProvider _time;
     private readonly SynchronizationContext? _uiContext = SynchronizationContext.Current;
     private readonly List<FeatureViewModel> _features = [];
     private readonly Dictionary<FeatureSection, FeatureSectionViewModel> _sectionsByKind = new();
@@ -42,6 +43,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     {
         Endpoint = endpoint;
         _services = services;
+        _time = options?.Session.Time ?? TimeProvider.System;
         _name = endpoint.Name;
         Battery = new BatteryViewModel(RaiseNotice);
         _connection = new DeviceConnection(endpoint, options);
@@ -148,7 +150,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         FirmwareVersion = session.Identity.FirmwareVersion;
 
         var context = new FeatureContext(session, session.Identity, Endpoint.Model, Name, _services.Dialogs, RaiseNotice,
-            _services.LocalAdapterAddress());
+            _services.LocalAdapterAddress(), _time);
         var details = new DeviceDetails(session.ProtocolInfo, _connection.Transport?.Description ?? TransportKind.Rfcomm.ToString(), Endpoint.Address);
         foreach (var feature in FeatureCatalog.Create(context, _services.Settings, details)) AddFeature(feature);
         RefreshSections();
@@ -187,7 +189,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
 
         var controls = session.Controls;
         var context = new FeatureContext(NoSoundConnectChannel.Instance, session.Identity, Endpoint.Model, Name, _services.Dialogs, RaiseNotice,
-            _services.LocalAdapterAddress());
+            _services.LocalAdapterAddress(), _time);
         var details = new DeviceDetails(null, _connection.Transport?.Description, Endpoint.Address)
         {
             ProtocolName = session.ProtocolDescription,
@@ -240,7 +242,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         }
 
         // Show the "connected" flyout once the battery level is known, or after a few seconds.
-        await Task.WhenAny(firstBattery.Task, Task.Delay(3000, CancellationToken.None));
+        await Task.WhenAny(firstBattery.Task, Task.Delay(TimeSpan.FromSeconds(3), _time, CancellationToken.None));
         Battery.FirstReading -= OnFirstBattery;
         if (!announce || ct.IsCancellationRequested || State != ConnectionState.Connected) return;
         RaiseNotice(Battery.PrimaryLevel is { } level
@@ -264,9 +266,9 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
-    private static async Task PollBatteryAsync(Func<Task> query, CancellationToken ct)
+    private async Task PollBatteryAsync(Func<Task> query, CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(BatteryPollInterval);
+        using var timer = new PeriodicTimer(BatteryPollInterval, _time);
         try
         {
             while (await timer.WaitForNextTickAsync(ct)) await query();

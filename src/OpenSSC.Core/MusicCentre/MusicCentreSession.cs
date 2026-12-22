@@ -30,7 +30,7 @@ public abstract class MusicCentreSession : IDeviceSession
         Tag = tag;
         Options = options ?? new SessionOptions();
         _frameType = frameType;
-        _link = new FrameLink(transport, tag, Options.AckTimeout) { NeverDuplicate = IsRestartFrame };
+        _link = new FrameLink(transport, tag, Options.AckTimeout, Options.Time) { NeverDuplicate = IsRestartFrame };
         _link.FrameReceived += OnFrame;
         _link.Closed += () => { State = SessionState.NoLink; Closed?.Invoke(); };
     }
@@ -179,9 +179,9 @@ public abstract class MusicCentreSession : IDeviceSession
     }
 
     /// <summary>The task's result, or null if it takes longer than <paramref name="timeout"/> or the channel closes.</summary>
-    protected static async Task<T?> WaitAsync<T>(Task<T> task, TimeSpan timeout, CancellationToken cancellationToken) where T : class
+    protected async Task<T?> WaitAsync<T>(Task<T> task, TimeSpan timeout, CancellationToken cancellationToken) where T : class
     {
-        try { return await task.WaitAsync(timeout, cancellationToken).ConfigureAwait(false); }
+        try { return await task.WaitAsync(timeout, Options.Time, cancellationToken).ConfigureAwait(false); }
         catch (TimeoutException) { return null; }
     }
 

@@ -28,7 +28,7 @@ public sealed partial class PlaybackViewModel : FeatureViewModel
         _volumeAddress = new SettingAddress(ControlTable.Table1, MessageGroups.Gen2Table1.Playback, _withMute ? (byte)0x30 : (byte)0x20);
         byte transportSub = context.FirstSupported(ControlTable.Table1, 0xA1, 0xA2, 0xA3, 0xA4) is { } cap ? (byte)(cap - 0xA0) : (byte)0x01;
         _transportAddress = new SettingAddress(ControlTable.Table1, MessageGroups.Gen2Table1.Playback, transportSub);
-        _write = new Debouncer(TimeSpan.FromMilliseconds(200), WriteVolume);
+        _write = Debounce(TimeSpan.FromMilliseconds(200), WriteVolume);
     }
 
     public static bool AppliesTo(FeatureContext c) => c.IsGen2 && c.Capabilities.HasAny(ControlTable.Table1, 0xA1, 0xA2, 0xA3, 0xA4);
@@ -102,6 +102,4 @@ public sealed partial class PlaybackViewModel : FeatureViewModel
     private void Previous() => Command(ControlValues.PlaybackPrevious);
 
     private void Command(byte code) => Send(_transportAddress.Table, _transportAddress.Build(Operation.StatusSet, code));
-
-    public override void Dispose() => _write.Dispose();
 }

@@ -14,7 +14,8 @@ public sealed class FeatureContext(
     string deviceName,
     IDialogService dialogs,
     Action<DeviceNotice> raiseNotice,
-    string? localAdapterAddress)
+    string? localAdapterAddress,
+    TimeProvider? time = null)
 {
     public IDeviceChannel Channel { get; } = channel;
     public DeviceIdentity Identity { get; } = identity;
@@ -22,6 +23,9 @@ public sealed class FeatureContext(
     public string DeviceName { get; } = deviceName;
     public IDialogService Dialogs { get; } = dialogs;
     public string? LocalAdapterAddress { get; } = localAdapterAddress;
+
+    /// <summary>The clock for delays, such as waiting for a slider to stop moving.</summary>
+    public TimeProvider Time { get; } = time ?? TimeProvider.System;
 
     public ProtocolGeneration Generation => Channel.Generation;
     public CapabilitySet Capabilities => Channel.Capabilities;

@@ -26,7 +26,7 @@ public sealed partial class NoiseControlViewModel : FeatureViewModel
         Description = "Block out the world, let it in, or turn both off";
         _layout = ChooseLayout(context);
         IsExperimental = context.IsGen2 && _layout != 0x17;
-        _levelWrite = new Debouncer(TimeSpan.FromMilliseconds(250), () => Write(new NoiseControlRequest(Mode, VoiceFocus, AmbientLevel)));
+        _levelWrite = Debounce(TimeSpan.FromMilliseconds(250), () => Write(new NoiseControlRequest(Mode, VoiceFocus, AmbientLevel)));
     }
 
     /// <summary>The richest layout the device declares; when it declared nothing, the most common one.</summary>
@@ -155,6 +155,4 @@ public sealed partial class NoiseControlViewModel : FeatureViewModel
         if (_last is null) return;
         Send(ControlTable.Table1, NoiseControlCodec.Encode(_last, Context.Generation, request));
     }
-
-    public override void Dispose() => _levelWrite.Dispose();
 }

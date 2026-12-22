@@ -20,8 +20,9 @@ public readonly record struct OutgoingMessage(ControlTable Table, byte[] Payload
 public abstract partial class FeatureViewModel : ObservableObject, IDisposable
 {
     private static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(2.5);
+    private readonly List<Debouncer> _debouncers = [];
     private int _applyDepth;
-    private DateTime _lastWrite = DateTime.MinValue;
+    private long? _lastWrite;
 
     protected FeatureViewModel(FeatureContext context, FeatureSection section, string title, string glyph)
     {
@@ -103,9 +104,9 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Records that we just changed this setting, so the device's echo doesn't raise a flyout.</summary>
-    protected void MarkWrite() => _lastWrite = DateTime.UtcNow;
+    protected void MarkWrite() => _lastWrite = Context.Time.GetTimestamp();
 
-    protected bool IsEchoOfOwnWrite => DateTime.UtcNow - _lastWrite < EchoWindow;
+    protected bool IsEchoOfOwnWrite => _lastWrite is { } at && Context.Time.GetElapsedTime(at) < EchoWindow;
 
     /// <summary>True for a few seconds after this card changed a setting (used to tell which card a device question is about).</summary>
     public bool WroteRecently => IsEchoOfOwnWrite;
@@ -123,5 +124,17 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
         UnavailableReason = IsEnabled ? null : reason ?? "Not available right now";
     }
 
-    public virtual void Dispose() { }
+    /// <summary>A debouncer for a slider, on the device's clock. It is cancelled when the card is disposed.</summary>
+    protected Debouncer Debounce(TimeSpan delay, Action action)
+    {
+        var debouncer = new Debouncer(delay, action, Context.Time);
+        _debouncers.Add(debouncer);
+        return debouncer;
+    }
+
+    public virtual void Dispose()
+    {
+        foreach (var debouncer in _debouncers) debouncer.Dispose();
+        GC.SuppressFinalize(this);
+    }
 }
