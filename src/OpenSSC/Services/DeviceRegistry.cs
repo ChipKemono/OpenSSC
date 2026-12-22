@@ -8,6 +8,17 @@ using OpenSSC.ViewModels;
 
 namespace OpenSSC.Services;
 
+/// <summary>A reason no device can connect, in words.</summary>
+public sealed record BluetoothProblem(string Title, string Message)
+{
+    public static BluetoothProblem? For(BluetoothAvailability availability) => availability switch
+    {
+        BluetoothAvailability.NoAdapter => new("No Bluetooth adapter", "This PC has no Bluetooth adapter, or Windows can't use it. Plug one in, or check it in Device Manager."),
+        BluetoothAvailability.Off => new("Bluetooth is off", "Turn Bluetooth on to use your devices."),
+        _ => null,
+    };
+}
+
 /// <summary>
 /// The device list: one <see cref="DeviceViewModel"/> per Sony device paired with this PC's
 /// Bluetooth adapter, added and removed as Windows pairs and unpairs them. In demo mode the list
@@ -29,8 +40,14 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
 
     public ObservableCollection<DeviceViewModel> Devices { get; } = new();
 
-    /// <summary>False when the PC has no Bluetooth adapter or its radio is off.</summary>
-    [ObservableProperty] private bool _isBluetoothAvailable = true;
+    /// <summary>Why no device can connect, as a title and what to do about it; null while Bluetooth works.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBluetoothProblem), nameof(BluetoothProblemTitle), nameof(BluetoothProblemMessage))]
+    private BluetoothProblem? _bluetoothProblem;
+
+    public bool HasBluetoothProblem => BluetoothProblem is not null;
+    public string? BluetoothProblemTitle => BluetoothProblem?.Title;
+    public string? BluetoothProblemMessage => BluetoothProblem?.Message;
 
     public bool IsDemo => _demo;
 
@@ -50,13 +67,27 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
             return;
         }
 
+        _adapter.Changed += () => _ui.Post(_ => OnAdapterChanged(), null);
         await _adapter.StartAsync();
-        IsBluetoothAvailable = _adapter.HasAdapter && _adapter.IsRadioOn;
-        _adapter.Changed += () => _ui.Post(_ => IsBluetoothAvailable = _adapter.HasAdapter && _adapter.IsRadioOn, null);
 
         _watcher.DeviceAdded += device => _ui.Post(_ => Add(device), null);
-        _watcher.DeviceRemoved += device => _ui.Post(_ => _ = RemoveAsync(device.Id), null);
-        _watcher.Start();
+        _watcher.DeviceRemoved += device => _ui.Post(_ => RemoveAsync(device.Id).LogFailure("Removing a device"), null);
+        try
+        {
+            _watcher.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not list the paired devices", ex);
+            BluetoothProblem = new("Can't list your devices", "Windows didn't let OpenSSC see the paired Bluetooth devices. Restarting OpenSSC may help; the log has the details.");
+        }
+    }
+
+    private void OnAdapterChanged()
+    {
+        bool wasOff = HasBluetoothProblem;
+        BluetoothProblem = BluetoothProblem.For(_adapter.Availability);
+        if (wasOff && !HasBluetoothProblem) _watcher.OnRadioTurnedOn();
     }
 
     private void Add(IDeviceEndpoint endpoint)
@@ -84,7 +115,7 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        _watcher.Dispose();
+        await _watcher.DisposeAsync();
         _adapter.Dispose();
         foreach (var device in Devices.ToList()) await device.DisposeAsync();
         Devices.Clear();

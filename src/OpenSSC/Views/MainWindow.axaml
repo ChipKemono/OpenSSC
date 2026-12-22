@@ -43,9 +43,9 @@
         <TextBlock Text="Devices" Classes="Caption" Margin="16,4,0,8" />
 
         <c:FAInfoBar Grid.Row="1" Severity="Warning" IsClosable="False" Margin="4,0,4,8"
-                     IsOpen="{Binding !Registry.IsBluetoothAvailable}"
-                     Title="Bluetooth is off"
-                     Message="Turn Bluetooth on to use your devices." />
+                     IsOpen="{Binding Registry.HasBluetoothProblem}"
+                     Title="{Binding Registry.BluetoothProblemTitle}"
+                     Message="{Binding Registry.BluetoothProblemMessage}" />
 
         <ListBox Grid.Row="2" Classes="Nav" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}">
           <ListBox.ItemTemplate>

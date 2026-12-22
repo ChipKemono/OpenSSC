@@ -13,15 +13,19 @@ namespace OpenSSC.Bluetooth.Discovery;
 /// Classic and LE entries for the same device are merged into one.
 /// <para>Events are raised on a background thread, one at a time.</para>
 /// </summary>
-public sealed class PairedDeviceWatcher : IDisposable
+public sealed class PairedDeviceWatcher : IAsyncDisposable
 {
     private const string IsPairedProperty = "System.Devices.Aep.IsPaired";
     private static readonly string[] RequestedProperties = [IsPairedProperty, "System.Devices.Aep.IsConnected"];
 
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Lock _queueGate = new();
+    private Task _queue = Task.CompletedTask;
+    private bool _disposed;
     private readonly Dictionary<string, PairedSonyDevice> _byClassicId = new();
     private readonly Dictionary<string, PairedSonyDevice> _byLeId = new();
-    private readonly HashSet<string> _notSony = new();
+
+    /// <summary>Entries that weren't recognisably Sony, or that Windows couldn't open. Looked at again when they change.</summary>
+    private readonly HashSet<string> _skipped = new();
     private readonly MusicCentreListener _musicCentre = new();
     private DeviceWatcher? _classicWatcher;
     private DeviceWatcher? _leWatcher;
@@ -43,23 +47,42 @@ public sealed class PairedDeviceWatcher : IDisposable
         watcher.Added += (_, info) => Enqueue(() => isLe ? OnLeAddedAsync(info.Id) : OnClassicAddedAsync(info.Id));
         watcher.Removed += (_, update) => Enqueue(() => OnRemovedAsync(update.Id));
         watcher.Updated += (_, update) => Enqueue(() => OnUpdatedAsync(update, isLe));
+        watcher.Stopped += (sender, _) =>
+        {
+            if (!_disposed) Log.Warn($"Windows stopped reporting paired {(isLe ? "Bluetooth LE" : "Bluetooth")} devices ({sender.Status})");
+        };
         return watcher;
     }
 
-    /// <summary>Watcher callbacks are serialised so classic/LE merging never races.</summary>
-    private void Enqueue(Func<Task> work) => _ = Task.Run(async () =>
+    /// <summary>Handles one watcher callback after the other, in the order they came, so merging never races.</summary>
+    private void Enqueue(Func<Task> work)
     {
-        await _gate.WaitAsync().ConfigureAwait(false);
-        try { await work().ConfigureAwait(false); }
+        lock (_queueGate)
+        {
+            if (!_disposed) _queue = RunAfterAsync(_queue, work);
+        }
+    }
+
+    private static async Task RunAfterAsync(Task previous, Func<Task> work)
+    {
+        await previous.ConfigureAwait(false);
+        try { await Task.Run(work).ConfigureAwait(false); }
         catch (Exception ex) { Log.Error("Paired-device watcher", ex); }
-        finally { _gate.Release(); }
-    });
+    }
+
+    /// <summary>To call when the Bluetooth radio comes back on: what was offered to devices before is gone then.</summary>
+    public void OnRadioTurnedOn() => _musicCentre.OfferAgain();
 
     private async Task OnClassicAddedAsync(string id)
     {
         if (_byClassicId.ContainsKey(id)) return;
+        _skipped.Add(id); // until it is listed
         var device = await BluetoothDevice.FromIdAsync(id);
-        if (device is null) return;
+        if (device is null)
+        {
+            Log.Warn("Windows couldn't open a paired Bluetooth device; trying again when it changes");
+            return;
+        }
         if (!device.DeviceInformation.Pairing.IsPaired)
         {
             device.Dispose();
@@ -72,14 +95,13 @@ public sealed class PairedDeviceWatcher : IDisposable
         {
             // Not recognisably Sony yet. SDP records may be cached after the first connection,
             // so look again on the next update.
-            _notSony.Add(id);
             device.Dispose();
             return;
         }
-        _notSony.Remove(id);
+        _skipped.Remove(id);
 
         // An LE-only entry for the same device may already be listed: merge it in.
-        var leTwin = _byLeId.Values.FirstOrDefault(d => !d.IsClassic && IsSameDevice(d, device.BluetoothAddress, name));
+        var (leTwin, _) = FindSame(_byLeId.Values.Where(d => !d.IsClassic), device.BluetoothAddress, name);
         string? twinLeId = leTwin?.LeDeviceId;
         if (leTwin is not null)
         {
@@ -105,8 +127,13 @@ public sealed class PairedDeviceWatcher : IDisposable
     private async Task OnLeAddedAsync(string id)
     {
         if (_byLeId.ContainsKey(id)) return;
+        _skipped.Add(id); // until it is listed
         var le = await BluetoothLEDevice.FromIdAsync(id);
-        if (le is null) return;
+        if (le is null)
+        {
+            Log.Warn("Windows couldn't open a paired Bluetooth LE device; trying again when it changes");
+            return;
+        }
         string name = le.Name ?? "";
         if (!le.DeviceInformation.Pairing.IsPaired || (ModelCatalog.Match(name) is null && ModelCatalog.GuessFamily(name) is null))
         {
@@ -115,9 +142,18 @@ public sealed class PairedDeviceWatcher : IDisposable
         }
 
         // Prefer the Classic entry of the same device.
-        var classic = _byClassicId.Values.FirstOrDefault(d => IsSameDevice(d, le.BluetoothAddress, name));
+        var (classic, several) = FindSame(_byClassicId.Values, le.BluetoothAddress, name);
+        if (several)
+        {
+            // It adds nothing the Classic entries can't do, so better to leave it out than to guess.
+            Log.Info($"Several paired devices are called \"{name}\"; can't tell which one its Bluetooth LE entry belongs to");
+            le.Dispose();
+            return;
+        }
+        _skipped.Remove(id);
         if (classic is not null)
         {
+            if (classic.LeDeviceId is { } replaced) _byLeId.Remove(replaced);
             classic.AttachLe(le);
             _byLeId[id] = classic;
             return;
@@ -130,23 +166,31 @@ public sealed class PairedDeviceWatcher : IDisposable
         DeviceAdded?.Invoke(sony);
     }
 
-    private static bool IsSameDevice(PairedSonyDevice device, ulong address, string name) =>
-        device.BluetoothAddress == address ||
-        string.Equals(ModelCatalog.StripLePrefix(device.Name), ModelCatalog.StripLePrefix(name), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// The entry for the same device: the one with this address, or else the only one with this name.
+    /// Windows can list a device's Bluetooth LE side under another address.
+    /// </summary>
+    private static (PairedSonyDevice? Device, bool Several) FindSame(IEnumerable<PairedSonyDevice> devices, ulong address, string name)
+    {
+        var all = devices.ToList();
+        if (all.FirstOrDefault(d => d.BluetoothAddress == address) is { } exact) return (exact, false);
+        var named = all.Where(d => string.Equals(ModelCatalog.StripLePrefix(d.Name), ModelCatalog.StripLePrefix(name), StringComparison.OrdinalIgnoreCase)).ToList();
+        return named.Count == 1 ? (named[0], false) : (null, named.Count > 1);
+    }
 
     private Task OnUpdatedAsync(DeviceInformationUpdate update, bool isLe)
     {
         bool unpaired = update.Properties.TryGetValue(IsPairedProperty, out var paired) && paired is false;
         if (unpaired) return OnRemovedAsync(update.Id);
 
-        // A device we skipped may now have its SDP records cached.
-        if (!isLe && _notSony.Contains(update.Id)) return OnClassicAddedAsync(update.Id);
-        return Task.CompletedTask;
+        // A device we skipped may now have its SDP records cached, or its name.
+        if (!_skipped.Contains(update.Id)) return Task.CompletedTask;
+        return isLe ? OnLeAddedAsync(update.Id) : OnClassicAddedAsync(update.Id);
     }
 
     private Task OnRemovedAsync(string id)
     {
-        _notSony.Remove(id);
+        _skipped.Remove(id);
         if (_byClassicId.Remove(id, out var device))
         {
             if (device.LeDeviceId is { } leId) _byLeId.Remove(leId);
@@ -165,8 +209,14 @@ public sealed class PairedDeviceWatcher : IDisposable
         return Task.CompletedTask;
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        Task queue;
+        lock (_queueGate)
+        {
+            _disposed = true;
+            queue = _queue;
+        }
         foreach (var watcher in new[] { _classicWatcher, _leWatcher })
         {
             try
@@ -175,9 +225,18 @@ public sealed class PairedDeviceWatcher : IDisposable
             }
             catch { /* already stopped */ }
         }
+        _musicCentre.Dispose();
+        try
+        {
+            await queue.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            Log.Warn("Windows is still busy with a paired device; leaving it");
+            return;
+        }
         foreach (var device in _byClassicId.Values.Concat(_byLeId.Values).Distinct()) device.Dispose();
         _byClassicId.Clear();
         _byLeId.Clear();
-        _musicCentre.Dispose();
     }
 }

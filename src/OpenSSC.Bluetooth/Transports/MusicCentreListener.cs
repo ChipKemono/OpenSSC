@@ -34,7 +34,26 @@ public sealed class MusicCentreListener : IDisposable
     public void Accept(ulong address, Action arrived)
     {
         lock (_gate) _accepted[address] = arrived;
-        _ = StartAsync();
+        StartAsync().LogFailure("Offering the Music Centre service");
+    }
+
+    /// <summary>Offers the service anew, after the Bluetooth radio was off or when it couldn't be offered before.</summary>
+    public void OfferAgain()
+    {
+        lock (_gate)
+        {
+            if (_starting || _disposed || _accepted.Count == 0) return;
+            Withdraw();
+        }
+        StartAsync().LogFailure("Offering the Music Centre service");
+    }
+
+    private void Withdraw()
+    {
+        try { _provider?.StopAdvertising(); } catch { /* already stopped */ }
+        _listener?.Dispose();
+        _provider = null;
+        _listener = null;
     }
 
     /// <summary>Stops keeping channels from this address.</summary>
@@ -130,10 +149,7 @@ public sealed class MusicCentreListener : IDisposable
         lock (_gate)
         {
             _disposed = true;
-            try { _provider?.StopAdvertising(); } catch { /* already stopped */ }
-            _listener?.Dispose();
-            _provider = null;
-            _listener = null;
+            Withdraw();
             foreach (var socket in _waiting.Values) socket.Dispose();
             _waiting.Clear();
             _accepted.Clear();
