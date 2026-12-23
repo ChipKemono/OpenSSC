@@ -123,11 +123,13 @@ internal sealed class TandemSettingTree(bool isSystem)
                 : category.Name;
             if (!isSystem && type == SoundType.SoundMode && category is { Elements.Count: 0, Children.Count: 0 })
                 category.Elements[RootId] = new Element(SelectType.OnOff, [], []);
-            Visit(RootId, group, []);
+            var visited = new HashSet<int>();
+            Visit(RootId, group);
 
-            void Visit(int id, string title, HashSet<int> path)
+            void Visit(int id, string title)
             {
-                if (!path.Add(id)) return; // malformed: an item below itself
+                // An item is one setting, wherever it is listed. Damaged messages can even list it below itself.
+                if (!visited.Add(id)) return;
                 if (category.Elements.TryGetValue(id, out var element))
                 {
                     var address = new TandemAddress(isSystem, type, control, id);
@@ -136,8 +138,7 @@ internal sealed class TandemSettingTree(bool isSystem)
                 }
                 foreach (var child in category.Children.Where(c => c.Parent == id))
                     // Below the first level, keep the sub-menu's name so "Level" under "Subwoofer" stays clear.
-                    Visit(child.Id, id == RootId ? child.Name : $"{title} · {child.Name}", path);
-                path.Remove(id);
+                    Visit(child.Id, id == RootId ? child.Name : $"{title} · {child.Name}");
             }
         }
         return items;

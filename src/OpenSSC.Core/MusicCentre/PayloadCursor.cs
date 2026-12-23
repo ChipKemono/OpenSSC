@@ -4,7 +4,7 @@ using System.Text;
 namespace OpenSSC.Core.MusicCentre;
 
 /// <summary>
-/// Reads a payload field by field. Reading past the end throws <see cref="IndexOutOfRangeException"/>,
+/// Reads a payload field by field. Reading past the end throws <see cref="MalformedMessageException"/>,
 /// which callers treat as "this message is shorter than it should be" and skip it.
 /// </summary>
 internal ref struct PayloadCursor(ReadOnlySpan<byte> payload, int position = 0)

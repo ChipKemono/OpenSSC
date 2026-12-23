@@ -51,6 +51,12 @@ public sealed class TandemSession : MusicCentreSession
 
     /// <summary>Settings that are about to be read again.</summary>
     private readonly HashSet<string> _toReadAgain = [];
+
+    /// <summary>
+    /// Held while one of them is read, so that the others stay in <see cref="_toReadAgain"/> until it is
+    /// their turn. Changes that arrive in the meantime then need no query of their own.
+    /// </summary>
+    private readonly SemaphoreSlim _readingAgain = new(1, 1);
     private CancellationToken _sessionToken;
 
     public TandemSession(IByteTransport transport, string tag, SessionOptions? options = null)
@@ -131,19 +137,21 @@ public sealed class TandemSession : MusicCentreSession
     /// </summary>
     private void OnIntroduction(byte[] payload)
     {
+        // Read all of it first: a message that was cut short may not change anything.
         var cursor = new PayloadCursor(payload, 1);
-        _version = cursor.UInt16();
+        int version = cursor.UInt16();
         byte modelKind = cursor.Byte();
         int count = cursor.Byte();
         var sources = new List<Source>();
         for (int i = 0; i < count; i++)
         {
             byte code = cursor.Byte();
-            byte number = _version >= NumberedSourcesVersion ? cursor.Byte() : (byte)0;
+            byte number = version >= NumberedSourcesVersion ? cursor.Byte() : (byte)0;
             if (SourceNames.Tandem(code) is { } name) sources.Add(new Source(code, number, name));
         }
+        _version = version;
         _sources = [.. sources];
-        Log.Info($"[{Tag}] Tandem protocol {_version:X4}, model kind 0x{modelKind:X2}, sources {string.Join(" ", sources.Select(s => $"{s.Code:X2}.{s.Number}"))}");
+        Log.Info($"[{Tag}] Tandem protocol {version:X4}, model kind 0x{modelKind:X2}, sources {string.Join(" ", sources.Select(s => $"{s.Code:X2}.{s.Number}"))}");
 
         // Let go of a description that will never finish, and get ready for the new one.
         TaskCompletionSource<byte[]> unfinished;
@@ -549,9 +557,14 @@ public sealed class TandemSession : MusicCentreSession
     {
         foreach (var item in items)
         {
-            // From here on, another change needs another query.
-            lock (_toReadAgain) _toReadAgain.Remove(item.Address.Key);
-            await SendAsync(QueryFor(item), CancellationToken.None).ConfigureAwait(false);
+            await _readingAgain.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                // From here on, another change needs another query.
+                lock (_toReadAgain) _toReadAgain.Remove(item.Address.Key);
+                await SendAsync(QueryFor(item), CancellationToken.None).ConfigureAwait(false);
+            }
+            finally { _readingAgain.Release(); }
         }
     }
 
