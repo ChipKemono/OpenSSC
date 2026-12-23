@@ -20,6 +20,7 @@ public sealed partial class NcOptimizerViewModel : FeatureViewModel
 {
     private const byte StartCalibration = 0x01, CancelCalibration = 0x00;
     private readonly SettingAddress _address;
+    private bool _isSending;
 
     public NcOptimizerViewModel(FeatureContext context)
         : base(context, FeatureSection.NoiseControl, "Noise cancelling optimiser", Glyphs.Diagnostic)
@@ -76,10 +77,19 @@ public sealed partial class NcOptimizerViewModel : FeatureViewModel
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
-    private void Start() => Send(_address.Table, Command(StartCalibration));
+    private Task Start() => SendOnceAsync(StartCalibration);
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
-    private void Cancel() => Send(_address.Table, Command(CancelCalibration));
+    private Task Cancel() => SendOnceAsync(CancelCalibration);
+
+    /// <summary>Ignores further presses until the device has the first one.</summary>
+    private async Task SendOnceAsync(byte control)
+    {
+        if (_isSending) return;
+        _isSending = true;
+        try { await SendAsync(_address.Table, Command(control)); }
+        finally { _isSending = false; }
+    }
 
     private byte[] Command(byte control) => Context.IsGen2
         ? _address.Build(Operation.StatusSet, control)

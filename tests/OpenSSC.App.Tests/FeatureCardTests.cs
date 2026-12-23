@@ -182,4 +182,20 @@ public class FeatureCardTests
             .Select(id => $"0x{id:X2} {(FeatureCatalog.IsHandled(generation, table, id) ? "has no card" : "has a card")}");
         Assert.Equal("", string.Join(", ", wrong));
     }
+
+    [Fact]
+    public async Task Optimiser_StartsOnceHoweverOftenItIsPressed()
+    {
+        var channel = new AppTests.FakeChannel(ProtocolGeneration.Gen2, 0x80);
+        var acknowledged = new TaskCompletionSource<bool>();
+        channel.Acknowledge = () => acknowledged.Task;
+        using var card = new NcOptimizerViewModel(channel.Context());
+        var first = card.StartCommand.ExecuteAsync(null);
+        for (int i = 0; i < 3; i++) card.StartCommand.Execute(null);
+        Assert.Equal(["84000" + "1"], channel.Sent);
+        acknowledged.SetResult(true);
+        await first;
+        await card.StartCommand.ExecuteAsync(null);
+        Assert.Equal(2, channel.Sent.Count);
+    }
 }

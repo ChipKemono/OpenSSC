@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenSSC.Core.Diagnostics;
@@ -11,15 +12,28 @@ namespace OpenSSC.ViewModels.Features.MusicCentre;
 /// <summary>One setting of a Music Centre device: its current state, and the editor for its kind.</summary>
 public sealed partial class DeviceControlViewModel : ObservableObject, IDisposable
 {
+    /// <summary>
+    /// How many presses of "raise" or "lower" may wait for the device. On a slow link more would keep
+    /// changing the volume long after the last press.
+    /// </summary>
+    private const int MaximumWaitingSteps = 3;
+
+    /// <summary>A text has one length byte.</summary>
+    private const int LongestText = 255;
+
     private readonly MusicCentreSession _session;
     private readonly FeatureContext _context;
     private readonly Debouncer _numberWrite, _bandWrite;
+    private readonly Action<bool> _written;
     private bool _applying;
     private int _writes;
+    private string? _reportedText, _textOnItsWay;
 
-    public DeviceControlViewModel(DeviceControl control, MusicCentreSession session, FeatureContext context)
+    /// <param name="written">Told after each change whether the device confirmed it.</param>
+    public DeviceControlViewModel(DeviceControl control, MusicCentreSession session, FeatureContext context, Action<bool> written)
     {
         _control = control;
+        _written = written;
         _session = session;
         _context = context;
         _numberWrite = new Debouncer(TimeSpan.FromMilliseconds(200), () => Write(new ControlWrite { Value = Number }), context.Time);
@@ -42,7 +56,10 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
     public bool IsLabel => Control.Kind == ControlKind.Label;
 
     /// <summary>The control as last described. A device can change a range or a list of choices while connected.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Title), nameof(HasChoices), nameof(NumberText))] private DeviceControl _control;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(HasChoices), nameof(NumberText), nameof(IsTextTooLong))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTextCommand))]
+    private DeviceControl _control;
 
     /// <summary>False until the device has reported this setting.</summary>
     [ObservableProperty] private bool _isAvailable;
@@ -51,7 +68,12 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
     [ObservableProperty] private bool _isOn;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(NumberText))] private double _number;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(NumberText))] private bool _hasNumber;
-    [ObservableProperty] private string? _text;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTextTooLong))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTextCommand))]
+    private string? _text;
+
     [ObservableProperty] private ControlOption? _selected;
 
     /// <summary>The choices the device allows right now.</summary>
@@ -62,6 +84,11 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
 
     public string NumberText => !HasNumber ? "" :
         Number.ToString("F" + Control.Decimals, CultureInfo.CurrentCulture) + (Control.Unit is { } unit ? $" {unit}" : "");
+
+    /// <summary>The device counts bytes, so accented letters and other scripts take more room than they seem to.</summary>
+    public bool IsTextTooLong => IsText && Encoding.UTF8.GetByteCount(Text ?? "") > (Control.MaximumLength ?? LongestText);
+
+    private bool HasUnsavedText => IsText && (Text ?? "") != (_reportedText ?? "");
 
     /// <summary>Shows what the device reported. Called on the UI thread.</summary>
     public void Apply(DeviceControl control, ControlState state)
@@ -79,7 +106,8 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
                     if (control.Bands.FirstOrDefault(b => b.Id == band.Id) is { } described) band.Slider.Label = described.Label;
             }
             IsEnabled = state.IsEnabled;
-            Text = state.Text;
+            if (!HasUnsavedText) Text = state.Text; // otherwise the user is still typing
+            _reportedText = state.Text;
             ApplyChoices(control, state);
             if (IsToggle) IsOn = state.Value is not (null or 0);
             if ((IsNumber || IsStepper) && state.Value is { } number)
@@ -125,16 +153,37 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
     private void OnBandChanged() => _bandWrite.Trigger();
 
     [RelayCommand]
-    private void Increase() => Write(new ControlWrite { Value = 1 });
+    private void Increase() => Step(1);
 
     [RelayCommand]
-    private void Decrease() => Write(new ControlWrite { Value = -1 });
+    private void Decrease() => Step(-1);
+
+    // Presses that come too soon are ignored. Disabling the button would take the keyboard focus away from it.
+    private void Step(int by)
+    {
+        if (_writes < MaximumWaitingSteps) Write(new ControlWrite { Value = by });
+    }
 
     [RelayCommand]
-    private void Run() => Write(new ControlWrite { Value = 1 });
+    private void Run()
+    {
+        if (_writes == 0) Write(new ControlWrite { Value = 1 });
+    }
 
+    private bool CanApplyText => !IsTextTooLong;
+
+    [RelayCommand(CanExecute = nameof(CanApplyText))]
+    private void ApplyText()
+    {
+        string text = Text ?? "";
+        if (text == _textOnItsWay) return; // the Enter key repeats while it is held down
+        _textOnItsWay = text;
+        Write(new ControlWrite { Text = text });
+    }
+
+    /// <summary>Drops what was typed.</summary>
     [RelayCommand]
-    private void ApplyText() => Write(new ControlWrite { Text = Text });
+    private void RestoreText() => Text = _reportedText;
 
     [RelayCommand]
     private void ResetToFlat()
@@ -167,8 +216,11 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
                     $"{_context.DeviceName} may disconnect from this PC when it leaves its Bluetooth input. " +
                     "To control it from here again, switch it back to Bluetooth and reconnect it.", "Switch"))
                 return;
-            if (!await _session.WriteAsync(Control, write))
-                Log.Warn($"[{_context.DeviceName}] {Title}: the device didn't accept the change");
+            bool isConfirmed = await _session.WriteAsync(Control, write);
+            if (!isConfirmed) Log.Warn($"[{_context.DeviceName}] {Title}: the device didn't accept the change");
+            // It is saved now, unless the user has typed on. If it isn't, what was typed stays.
+            else if (write.Text is not null && write.Text == Text) _reportedText = Text;
+            if (isConfirmed || _session.IsOpen) _written(isConfirmed);
         }
         catch (Exception ex)
         {
@@ -177,6 +229,7 @@ public sealed partial class DeviceControlViewModel : ObservableObject, IDisposab
         finally
         {
             _writes--;
+            if (write.Text is not null && write.Text == _textOnItsWay) _textOnItsWay = null;
             // The session has read the setting back by now: show what the device kept.
             if (_session.StateOf(Key) is { } state) Apply(Control, state);
         }

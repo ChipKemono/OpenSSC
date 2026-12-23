@@ -47,7 +47,7 @@
                      Title="{Binding Registry.BluetoothProblemTitle}"
                      Message="{Binding Registry.BluetoothProblemMessage}" />
 
-        <ListBox Grid.Row="2" Classes="Nav" AutomationProperties.Name="Devices" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}">
+        <ListBox x:Name="DeviceList" Grid.Row="2" Classes="Nav" AutomationProperties.Name="Devices" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}">
           <ListBox.Styles>
             <Style Selector="ListBoxItem" x:DataType="vm:DeviceViewModel">
               <Setter Property="AutomationProperties.Name">

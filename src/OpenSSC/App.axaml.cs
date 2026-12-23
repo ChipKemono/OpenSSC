@@ -130,14 +130,14 @@ public partial class App : Application
         open.Click += (_, _) => ShowMainWindow();
         var bluetooth = new NativeMenuItem("Bluetooth settings");
         bluetooth.Click += (_, _) => SystemLinks.OpenBluetoothSettings();
-        var exit = new NativeMenuItem("Exit");
-        exit.Click += async (_, _) => await _exit.RunAsync();
+        var quit = new NativeMenuItem("Quit");
+        quit.Click += async (_, _) => await _exit.RunAsync();
 
         var tray = new TrayIcon
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenSSC/Assets/openssc.ico"))),
             ToolTipText = Program.Options.Demo ? "OpenSSC (demo)" : "OpenSSC",
-            Menu = new NativeMenu { Items = { open, bluetooth, new NativeMenuItemSeparator(), exit } },
+            Menu = new NativeMenu { Items = { open, bluetooth, new NativeMenuItemSeparator(), quit } },
         };
         tray.Clicked += (_, _) => ShowMainWindow();
         TrayIcon.SetIcons(this, new TrayIcons { tray });

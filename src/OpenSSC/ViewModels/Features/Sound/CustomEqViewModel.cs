@@ -53,7 +53,7 @@ public sealed partial class CustomEqViewModel : FeatureViewModel
         }
         else if (a.IsStatus(message) && message.HasBytes(3))
         {
-            ApplyAvailability(message[2], "Choose the Custom sound mode to adjust these bands");
+            ApplyAvailability(message[2], $"Set {SoundEffectViewModel.TitleFor(Context)} to Custom to adjust these bands");
         }
         else if (CustomEqCodec.DecodeBands(message) is { Length: > 0 } steps)
         {

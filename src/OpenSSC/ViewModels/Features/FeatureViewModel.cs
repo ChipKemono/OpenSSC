@@ -57,6 +57,8 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
     /// <summary>What went wrong with the last change, until the next one works.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(DisplayDescription))] private string? _problem;
 
+    protected string NotConfirmedText => $"{Context.DeviceName} didn't answer. The change may not have been made.";
+
     public bool IsUnavailableNow => !IsEnabled;
 
     /// <summary>The description, unless there is something to say about the setting right now.</summary>
@@ -109,7 +111,7 @@ public abstract partial class FeatureViewModel : ObservableObject, IDisposable
         Log.Warn($"[{Context.DeviceName}] {Title}: device did not acknowledge {LogText.Brief(payload)}");
         if (Context.SessionEnded.IsCancellationRequested) return false;
         // The card shows what the user chose, and the device may not have it: read back what it has.
-        Problem = $"{Context.DeviceName} didn't answer. The change may not have been made.";
+        Problem = NotConfirmedText;
         foreach (var query in InitialQueries())
             if (!await Context.Channel.SendAsync(query.Table, query.Payload)) break;
         return false;

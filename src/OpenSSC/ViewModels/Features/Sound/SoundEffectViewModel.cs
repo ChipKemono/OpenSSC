@@ -17,9 +17,8 @@ public sealed partial class SoundEffectViewModel : FeatureViewModel
     public SoundEffectViewModel(FeatureContext context)
         : base(context, FeatureSection.Sound, "Sound mode", Glyphs.Equalizer)
     {
-        _ultNames = context.Identity.Series == CommonValues.HighPowerBassSeries ||
-                    context.DeviceName.Contains("ULT", StringComparison.OrdinalIgnoreCase);
-        Title = _ultNames ? "ULT mode" : "Sound mode";
+        _ultNames = HasUltNames(context);
+        Title = TitleFor(context);
         Description = _ultNames ? "Deep bass, punchy bass, or your own equaliser curve" : "Choose a sound effect";
 
         // Speakers confirmed so far offer off, the two bass modes and (with a custom EQ) Custom.
@@ -27,6 +26,12 @@ public sealed partial class SoundEffectViewModel : FeatureViewModel
         if (context.Supports(ControlTable.Table1, 0x55)) codes.Add(EqualizerValues.SoundEffectCustom);
         foreach (var code in codes) Options.Add(new ValueOption(code, EqualizerValues.SoundEffectName(code, _ultNames)));
     }
+
+    private static bool HasUltNames(FeatureContext context) =>
+        context.Identity.Series == CommonValues.HighPowerBassSeries || context.DeviceName.Contains("ULT", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>What this card is called on a device, for other cards that refer to it.</summary>
+    public static string TitleFor(FeatureContext context) => HasUltNames(context) ? "ULT mode" : "Sound mode";
 
     public ObservableCollection<ValueOption> Options { get; } = new();
 

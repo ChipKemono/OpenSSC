@@ -1,5 +1,9 @@
 using OpenSSC.Core.MusicCentre;
+using OpenSSC.Core.MusicCentre.Mc1;
+using OpenSSC.Core.MusicCentre.Tandem;
+using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Simulation;
+using OpenSSC.Core.Transport;
 using OpenSSC.ViewModels;
 using OpenSSC.ViewModels.Features;
 using OpenSSC.ViewModels.Features.MusicCentre;
@@ -148,5 +152,159 @@ public class MusicCentreFeatureTests
         eq.BandSliders[4].Value = 1;
         await WaitUntil(() => Sent(endpoint.Device, "93100202100A010B0206030804060507"));
         Assert.Equal((ControlKind.Stepper, "10"), (Row(device, "Volume", "Volume").Control.Kind, Row(device, "Volume", "Volume").NumberText));
+    });
+
+    // ------------------------------------------------------------------ changes the device doesn't confirm, or gets too fast
+
+    /// <summary>A link that loses what the host sends while <see cref="IsLosing"/> is set, so nothing is acknowledged.</summary>
+    private sealed class LossyLink(IByteTransport inner) : IByteTransport
+    {
+        public bool IsLosing { get; set; }
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => inner.ReadAsync(buffer, cancellationToken);
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken) =>
+            IsLosing ? ValueTask.CompletedTask : inner.WriteAsync(data, cancellationToken);
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
+
+    /// <summary>One card on a session whose link can lose messages.</summary>
+    private static async Task<DeviceControlGroupViewModel> CardAsync(MusicCentreSession session, string title)
+    {
+        await session.InitializeAsync(TestContext.Current.CancellationToken);
+        await session.RefreshAsync(TestContext.Current.CancellationToken);
+        await WaitUntil(() => session.Controls.Where(c => c.Group == title && c.Kind != ControlKind.Action).All(c => session.StateOf(c.Key) is not null));
+        var context = new FakeChannel(ProtocolGeneration.Gen1).Context();
+        return DeviceControlGroupViewModel.Create(context, session, session.Controls).Single(c => c.Title == title);
+    }
+
+    private static readonly SessionOptions Quick = new() { SettleDelay = TimeSpan.Zero, AckTimeout = TimeSpan.FromMilliseconds(30) };
+
+    [Fact]
+    public Task AChangeWithoutAnAnswer_IsSaidOnTheCard() => SingleThreadContext.RunAsync(async () =>
+    {
+        var link = new LossyLink(SimulatedMusicCentre.TandemSoundbar().Connect());
+        await using var session = new TandemSession(link, "test", Quick);
+        using var card = await CardAsync(session, "Night mode");
+        var night = card.Rows[0];
+
+        link.IsLosing = true;
+        night.IsOn = true;
+        await WaitUntil(() => card.Problem is not null);
+        Assert.Equal("Test device didn't answer. The change may not have been made.", card.DisplayDescription);
+        Assert.False(night.IsOn); // what the device last reported
+
+        link.IsLosing = false;
+        night.IsOn = true;
+        await WaitUntil(() => card.Problem is null);
+        Assert.True(night.IsOn);
+    });
+
+    [Fact]
+    public Task FastPresses_DoNotPileUp() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("GTK-XB90", SimulatedMusicCentre.TandemAudioSystem());
+        await using var device = await ConnectAsync(endpoint);
+        var volume = Row(device, "Volume", "Volume");
+        int before = Queries();
+
+        endpoint.Device.Silent = true;
+        for (int i = 0; i < 10; i++) volume.IncreaseCommand.Execute(null);
+        Assert.True(volume.IncreaseCommand.CanExecute(null)); // a disabled button would lose the focus
+        endpoint.Device.Silent = false;
+        await WaitUntil(() => Queries() >= before + 3);
+        await Task.Delay(500);
+        Assert.Equal(before + 3, Queries()); // the volume is read once after each step
+
+        volume.IncreaseCommand.Execute(null);
+        await WaitUntil(() => Queries() == before + 4);
+
+        int Queries()
+        {
+            lock (endpoint.Device.ReceivedFrames) return endpoint.Device.ReceivedFrames.Count(f => Convert.ToHexString(f.Payload) == "9101");
+        }
+    });
+
+    [Fact]
+    public Task AnActionThatIsRunning_IsNotStartedAgain() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("SRS-MC1", SimulatedMusicCentre.Mc1Speaker());
+        var dialogs = new FakeDialogs();
+        await using var device = await ConnectAsync(endpoint, dialogs);
+        var forget = Row(device, "System", "Forget paired devices");
+        endpoint.Device.Silent = true;
+        for (int i = 0; i < 5; i++) forget.RunCommand.Execute(null);
+        endpoint.Device.Silent = false;
+        await WaitUntil(() => Sent(endpoint.Device, "38390024"));
+        Assert.Single(dialogs.Asked);
+    });
+
+    // ------------------------------------------------------------------ text
+
+    [Fact]
+    public Task AText_IsKeptUntilItIsSavedOrDropped() => SingleThreadContext.RunAsync(async () =>
+    {
+        var endpoint = new SimulatedEndpoint("SRS-MC1", SimulatedMusicCentre.Mc1Speaker());
+        await using var device = await ConnectAsync(endpoint);
+        var name = Row(device, "System", "Device name");
+        Assert.Equal("Kitchen", name.Text);
+
+        // The device reports another name while the user is typing.
+        name.Text = "Livi";
+        Report("Hall");
+        await Task.Delay(200);
+        Assert.Equal("Livi", name.Text);
+        name.RestoreTextCommand.Execute(null);
+        Assert.Equal("Hall", name.Text);
+
+        // Without unsaved text it is shown.
+        Report("Attic");
+        await WaitUntil(() => name.Text == "Attic");
+
+        name.Text = "Study";
+        name.ApplyTextCommand.Execute(null);
+        name.ApplyTextCommand.Execute(null); // a key that repeats
+        await WaitUntil(() => Sent(endpoint.Device, "38310021010553" + "74756479"));
+        await Task.Delay(300);
+        Report("Loft");
+        await WaitUntil(() => name.Text == "Loft"); // it was saved, so nothing is in the way
+        lock (endpoint.Device.ReceivedFrames) Assert.Single(endpoint.Device.ReceivedFrames, f => f.Payload[0] == 0x38);
+
+        void Report(string text) =>
+            endpoint.Device.SendFrame(0x02, [0x39, 0x31, 0x00, 0x21, 0x01, (byte)text.Length, .. System.Text.Encoding.ASCII.GetBytes(text)]);
+    });
+
+    [Fact]
+    public Task ATextThatWasNotSaved_Stays() => SingleThreadContext.RunAsync(async () =>
+    {
+        var link = new LossyLink(SimulatedMusicCentre.Mc1Speaker().Connect());
+        await using var session = new Mc1Session(link, "test", Quick);
+        using var card = await CardAsync(session, "System");
+        var name = card.Rows.Single(r => r.Title == "Device name");
+        link.IsLosing = true;
+        name.Text = "Study";
+        name.ApplyTextCommand.Execute(null);
+        await WaitUntil(() => card.Problem is not null);
+        Assert.Equal("Study", name.Text);
+
+        link.IsLosing = false;
+        name.ApplyTextCommand.Execute(null); // and can be saved again
+        await WaitUntil(() => card.Problem is null);
+        Assert.Equal("Study", session.StateOf(name.Key)?.Text);
+    });
+
+    /// <summary>The device takes 32 bytes; an é is two.</summary>
+    [Theory]
+    [InlineData('e', 32, false)]
+    [InlineData('e', 33, true)]
+    [InlineData('é', 16, false)]
+    [InlineData('é', 17, true)]
+    public Task AText_IsRefusedWhenItIsTooLong(char letter, int count, bool isTooLong) => SingleThreadContext.RunAsync(async () =>
+    {
+        await using var device = await ConnectAsync(new SimulatedEndpoint("SRS-MC1", SimulatedMusicCentre.Mc1Speaker()));
+        var name = Row(device, "System", "Device name");
+        name.Text = new string(letter, count);
+        Assert.Equal((isTooLong, !isTooLong), (name.IsTextTooLong, name.ApplyTextCommand.CanExecute(null)));
     });
 }

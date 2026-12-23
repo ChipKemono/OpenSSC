@@ -15,7 +15,7 @@ public sealed class DeviceControlGroupViewModel : FeatureViewModel
         : base(context, SectionOf(area), title, GlyphOf(area))
     {
         IsExperimental = true;
-        Rows = controls.Select(c => new DeviceControlViewModel(c, session, context)).ToArray();
+        Rows = controls.Select(c => new DeviceControlViewModel(c, session, context, OnWritten)).ToArray();
         Description = Rows.Count == 1 && !string.Equals(Rows[0].Title, title, StringComparison.OrdinalIgnoreCase) ? Rows[0].Title : null;
         foreach (var row in Rows)
             if (session.StateOf(row.Key) is { } state) row.Apply(row.Control, state);
@@ -43,6 +43,8 @@ public sealed class DeviceControlGroupViewModel : FeatureViewModel
             if (row.Key == control.Key) row.Apply(control, state);
         UpdateAvailability();
     }
+
+    private void OnWritten(bool isConfirmed) => Problem = isConfirmed ? null : NotConfirmedText;
 
     private void UpdateAvailability() => IsAvailable = Rows.Any(r => r.IsAvailable);
 

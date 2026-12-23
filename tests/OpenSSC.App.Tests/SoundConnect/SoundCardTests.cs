@@ -145,6 +145,18 @@ public class SoundCardTests
 
     // ------------------------------------------------------------------ A15 custom equaliser
 
+    /// <summary>The hint uses the name of the card it sends the user to.</summary>
+    [Theory]
+    [InlineData("ULT FIELD 7", "ULT mode")]
+    [InlineData("Test device", "Sound mode")]
+    public void CustomEqualiser_NamesTheOtherCard(string device, string title)
+    {
+        var bench = new CardBench(2, "T1 54 55", device);
+        bench.Receive("T1 533101");
+        Assert.Equal(title, bench.Card<SoundEffectViewModel>().Title);
+        Assert.Equal($"Set {title} to Custom to adjust these bands", bench.Card<CustomEqViewModel>().DisplayDescription);
+    }
+
     [Fact] // layout confirmed on a ULT FIELD 7
     public void CustomEqualiser()
     {
@@ -155,7 +167,7 @@ public class SoundCardTests
         bench.Receive("T1 51310715", "T1 5B310701003F0100A00101900103E8010BB8011770013E80", "T1 533101");
         Assert.Equal(["63", "160", "400", "1k", "3k", "6k", "16k"], custom.Bands.Select(b => b.Label));
         Assert.False(custom.IsAvailable);
-        Assert.Equal("Choose the Custom sound mode to adjust these bands", custom.DisplayDescription);
+        Assert.Equal("Set Sound mode to Custom to adjust these bands", custom.DisplayDescription);
 
         bench.Receive("T1 5731070A0C0D0A090A0B", "T1 553100");
         Assert.True(custom.IsAvailable && custom.IsEnabled);

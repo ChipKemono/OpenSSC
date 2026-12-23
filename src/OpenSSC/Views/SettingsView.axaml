@@ -68,9 +68,10 @@
         <c:FASettingsExpander.Footer>
           <Button Content="Open log folder" Command="{Binding OpenLogFolderCommand}" />
         </c:FASettingsExpander.Footer>
-        <c:FASettingsExpanderItem Content="Log settings traffic" Description="Record every message exchanged with your devices">
+        <c:FASettingsExpanderItem Content="Log messages to and from devices"
+                                  Description="On unless you turn it off. Messages can hold the names and addresses of your phone and other devices, so look through the log before you share it">
           <c:FASettingsExpanderItem.Footer>
-            <ToggleSwitch AutomationProperties.Name="Log settings traffic" IsChecked="{Binding Settings.LogProtocolTraffic}" />
+            <ToggleSwitch AutomationProperties.Name="Log messages to and from devices" IsChecked="{Binding Settings.LogProtocolTraffic}" />
           </c:FASettingsExpanderItem.Footer>
         </c:FASettingsExpanderItem>
       </c:FASettingsExpander>

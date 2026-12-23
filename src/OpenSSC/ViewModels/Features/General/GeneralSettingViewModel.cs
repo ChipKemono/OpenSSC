@@ -21,11 +21,11 @@ public sealed partial class GeneralSettingViewModel : FeatureViewModel
     private ProtocolMessage? _last;
 
     public GeneralSettingViewModel(FeatureContext context, byte subFunction)
-        : base(context, FeatureSection.System, $"Device setting {subFunction - 0xD0}", Glyphs.AdvancedSettings)
+        : base(context, FeatureSection.System, $"Unidentified setting {subFunction - 0xD0}", Glyphs.AdvancedSettings)
     {
         _address = GeneralSettingCodec.Address(subFunction);
         _coding = context.IsGen2 ? OnOffCoding.ZeroIsOn : OnOffCoding.OneIsOn;
-        Description = "A setting this device describes itself";
+        Description = "The device has this setting, but doesn't say what it is for";
     }
 
     public static IEnumerable<byte> SubFunctionsFor(FeatureContext c) =>
@@ -54,7 +54,7 @@ public sealed partial class GeneralSettingViewModel : FeatureViewModel
                 OnPropertyChanged(nameof(Title));
             }
             if ((known?.Description ?? description.Summary) is { } summary) Description = summary;
-            else if (description.SummaryIsKey) Description = "A setting this device names itself";
+            else if (description.Title is not null) Description = "A setting this device names itself";
             IsList = description.Kind == GeneralSettingKind.List;
             IsExperimental = IsList;
             return;

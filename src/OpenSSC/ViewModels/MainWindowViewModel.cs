@@ -19,6 +19,8 @@ public sealed class EmptyStateViewModel(DeviceRegistry registry)
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject
 {
+    private DeviceViewModel? _deviceBeforeSettings;
+
     public MainWindowViewModel(DeviceRegistry registry, SettingsViewModel settings)
     {
         Registry = registry;
@@ -49,12 +51,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnIsSettingsOpenChanged(bool value)
     {
-        if (value) SelectedDevice = null;
+        if (value) (_deviceBeforeSettings, SelectedDevice) = (SelectedDevice, null);
         else if (SelectedDevice is null) SelectBest();
     }
 
     [RelayCommand]
     private void OpenSettings() => IsSettingsOpen = true;
+
+    /// <summary>Goes back to the device that was shown before.</summary>
+    [RelayCommand]
+    private void CloseSettings()
+    {
+        if (_deviceBeforeSettings is { } device && Devices.Contains(device)) SelectedDevice = device;
+        IsSettingsOpen = false;
+    }
 
     [RelayCommand]
     private static void OpenBluetoothSettings() => SystemLinks.OpenBluetoothSettings();

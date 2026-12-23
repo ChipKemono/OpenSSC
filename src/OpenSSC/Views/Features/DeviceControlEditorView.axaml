@@ -29,9 +29,17 @@
 
     <Button IsVisible="{Binding IsAction}" Content="{Binding Title}" Command="{Binding RunCommand}" HorizontalAlignment="Right" />
 
-    <StackPanel IsVisible="{Binding IsText}" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-      <TextBox AutomationProperties.Name="{Binding Title}" Width="220" Text="{Binding Text}" />
-      <Button Content="Save" AutomationProperties.Name="{Binding Title, StringFormat='Save {0}'}" Command="{Binding ApplyTextCommand}" />
+    <StackPanel IsVisible="{Binding IsText}" Spacing="4" HorizontalAlignment="Right">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBox AutomationProperties.Name="{Binding Title}" Width="220" Text="{Binding Text}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ApplyTextCommand}" />
+            <KeyBinding Gesture="Escape" Command="{Binding RestoreTextCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Button Content="Save" AutomationProperties.Name="{Binding Title, StringFormat='Save {0}'}" Command="{Binding ApplyTextCommand}" />
+      </StackPanel>
+      <TextBlock Classes="Caption" Text="Too long for this device" IsVisible="{Binding IsTextTooLong}" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
 
     <SelectableTextBlock IsVisible="{Binding IsLabel}" Text="{Binding Text}" HorizontalAlignment="Right" VerticalAlignment="Center" />

@@ -215,6 +215,18 @@ public class ConnectionAndPowerCardTests
         bench.AssertSent(set);
     }
 
+    /// <summary>Without a name from the device, the card doesn't pretend to know what it is about.</summary>
+    [Theory]
+    [InlineData("T1 D1D200", "Unidentified setting 2", "The device has this setting, but doesn't say what it is for")]
+    [InlineData("T1 D1D2000005546F75636800", "Touch", "A setting this device names itself")]
+    public void DescribedSwitch_SaysWhatIsKnownAboutIt(string capability, string title, string description)
+    {
+        var bench = new CardBench(2, "T1 D2");
+        bench.Receive(capability);
+        var card = bench.Card<GeneralSettingViewModel>();
+        Assert.Equal((title, description), (card.Title, card.Description));
+    }
+
     [Theory]
     [InlineData("0B544F5543485F50414E454C", "Touch controls")]     // TOUCH_PANEL
     [InlineData("0A4D554C5449504F494E54", "Multipoint")]           // MULTIPOINT
