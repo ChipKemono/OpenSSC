@@ -133,7 +133,17 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
 
         using var gattCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var gatt = OpenGattAsync(gattCts.Token);
-        if (await WaitForIncomingAsync(gatt, cancellationToken) is { } incoming)
+        OpenedTransport? incoming;
+        try
+        {
+            incoming = await WaitForIncomingAsync(gatt, cancellationToken);
+        }
+        catch
+        {
+            CloseUnused(gatt); // it can still open just as the time runs out
+            throw;
+        }
+        if (incoming is not null)
         {
             await gattCts.CancelAsync();
             CloseUnused(gatt);

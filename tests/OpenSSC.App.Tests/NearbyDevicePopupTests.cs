@@ -98,6 +98,22 @@ public class NearbyDevicePopupTests
     });
 
     [Fact]
+    public Task ANumberAskedAboutAfterItWasDismissed_IsAnsweredWithNo() => HeadlessUi.RunAsync(async () =>
+    {
+        var popup = new NearbyDevicePopup();
+        var pairing = new Pairing();
+        var device = Offer(popup, pairing);
+        device.ConnectCommand.Execute(null);
+        device.DismissCommand.Execute(null);
+
+        var answer = pairing.ConfirmPin!("123456");
+        await TestSupport.WaitUntil(() => answer.IsCompleted);
+        Assert.False(await answer);
+        Assert.False(device.IsAskingAboutPin);
+        popup.Close();
+    });
+
+    [Fact]
     public Task ClosingItLeavesTheWindowUsable() => HeadlessUi.RunAsync(async () =>
     {
         var popup = new NearbyDevicePopup();

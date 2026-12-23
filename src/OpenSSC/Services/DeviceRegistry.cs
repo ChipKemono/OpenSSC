@@ -121,7 +121,8 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
     {
         await _watcher.DisposeAsync();
         _adapter.Dispose();
-        foreach (var device in Devices.ToList()) await device.DisposeAsync();
+        // All at once: time is short when OpenSSC exits, and one device that hangs mustn't keep the others.
+        await Task.WhenAll(Devices.ToList().Select(d => d.DisposeAsync().AsTask()));
         Devices.Clear();
     }
 }

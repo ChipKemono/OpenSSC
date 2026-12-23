@@ -16,6 +16,7 @@ public sealed partial class NearbyDeviceViewModel : ObservableObject
     private readonly Action<NearbyDevice> _paired;
     private readonly SynchronizationContext _ui = SynchronizationContext.Current ?? new SynchronizationContext();
     private TaskCompletionSource<bool>? _pinAnswer;
+    private bool _isDismissed;
 
     public NearbyDeviceViewModel(NearbyDevice device, INearbyDevices nearby, Action<NearbyDevice> paired)
     {
@@ -84,6 +85,12 @@ public sealed partial class NearbyDeviceViewModel : ObservableObject
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _ui.Post(_ =>
         {
+            // Nobody would see the question any more, and the pairing would wait for an answer.
+            if (_isDismissed)
+            {
+                answer.TrySetResult(false);
+                return;
+            }
             _pinAnswer = answer;
             Subtitle = $"Does {_device.Name} show or say {pin}?";
             IsAskingAboutPin = true;
@@ -102,6 +109,7 @@ public sealed partial class NearbyDeviceViewModel : ObservableObject
     [RelayCommand]
     private void Dismiss()
     {
+        _isDismissed = true;
         _pinAnswer?.TrySetResult(false);
         DismissRequested?.Invoke(TimeSpan.Zero);
     }

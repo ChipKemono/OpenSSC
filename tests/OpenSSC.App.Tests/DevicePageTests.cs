@@ -1,7 +1,10 @@
+using OpenSSC.Core.Catalog;
+using OpenSSC.Core.Devices;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Messages;
 using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Simulation;
+using OpenSSC.Core.Transport;
 using OpenSSC.Services;
 using OpenSSC.Testing;
 using OpenSSC.ViewModels;
@@ -185,6 +188,46 @@ public class DevicePageTests
 
         static (string?, int?, string?) Parts(DeviceNotice n) => (n.Text, n.Progress, n.Value);
     }
+
+    /// <summary>A device whose channel never finishes closing.</summary>
+    private sealed class HangingEndpoint(SimulatedEndpoint device) : IDeviceEndpoint
+    {
+        public string Id => device.Id;
+        public string Name => device.Name;
+        public ModelInfo? Model => device.Model;
+        public string? Address => device.Address;
+        public bool IsConnected => device.IsConnected;
+        public event EventHandler? ConnectionChanged { add { } remove { } }
+        public event EventHandler? ChannelOffered { add { } remove { } }
+        public event EventHandler? NameChanged { add { } remove { } }
+
+        public async Task<OpenedTransport> OpenControlTransportAsync(CancellationToken cancellationToken)
+        {
+            var opened = await device.OpenControlTransportAsync(cancellationToken);
+            return opened with { Transport = new HangingTransport(opened.Transport) };
+        }
+
+        private sealed class HangingTransport(IByteTransport inner) : IByteTransport
+        {
+            public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => inner.ReadAsync(buffer, cancellationToken);
+            public ValueTask WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken) => inner.WriteAsync(data, cancellationToken);
+            public ValueTask DisposeAsync() => new(new TaskCompletionSource().Task);
+        }
+    }
+
+    [Fact]
+    public Task ADeviceThatHangsWhileExiting_DoesNotKeepTheOthers() => SingleThreadContext.RunAsync(async () =>
+    {
+        var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true, FastConnection);
+        registry.Add(new HangingEndpoint(Headphones()));
+        registry.Add(Headphones("WH-1000XM6"));
+        var devices = registry.Devices.ToList();
+        await WaitUntil(() => devices.All(d => d.IsConnected));
+
+        var exiting = registry.DisposeAsync().AsTask();
+        await WaitUntil(() => !devices[1].IsConnected);
+        Assert.False(exiting.IsCompleted);
+    });
 
     [Fact]
     public Task FlyoutsNameTheDeviceWhenAnotherIsConnected() => SingleThreadContext.RunAsync(async () =>

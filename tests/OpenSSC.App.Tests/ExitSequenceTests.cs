@@ -129,17 +129,11 @@ public class ExitSequenceTests
         await using var session = HeadlessUnitTestSession.StartNew(typeof(TestAppBuilder));
         var (connected, left, finished) = await session.Dispatch(async () =>
         {
-            var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true);
-            await registry.StartAsync();
-            await TestSupport.WaitUntil(() => registry.Devices.Count(d => d.IsConnected && !d.IsLoadingFeatures) >= 5, seconds: 20);
+            var demo = await HeadlessUi.ShowDemoAsync();
+            var registry = demo.Registry;
             var devices = registry.Devices.ToList();
-            var page = new Window
-            {
-                Content = new DevicePageView { DataContext = devices.First(d => d.IsConnected) },
-                Width = 900, Height = 700,
-            };
-            page.Show();
-            page.Close();
+            demo.Window.Close();
+            HeadlessUi.ForgetWindows();
             int before = devices.Count(d => d.IsConnected);
 
             bool finished = false;

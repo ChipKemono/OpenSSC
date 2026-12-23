@@ -113,15 +113,34 @@ public sealed class PairedDeviceWatcher : IAsyncDisposable
         var sony = new PairedSonyDevice(id, name, device.BluetoothAddress, service, _musicCentre);
         sony.AttachClassic(device);
         _byClassicId[id] = sony;
-        if (twinLeId is { } leId && await BluetoothLEDevice.FromIdAsync(leId) is { } le)
-        {
-            sony.AttachLe(le);
-            _byLeId[leId] = sony;
-        }
+        if (twinLeId is not null) await AttachTwinAsync(sony, twinLeId);
 
         Log.Info($"Paired Sony device \"{name}\" ({sony.Model?.Model ?? "model not in catalogue"}, " +
                  $"{service?.ToString() ?? "no cached control service"})");
         DeviceAdded?.Invoke(sony);
+    }
+
+    /// <summary>
+    /// Gives a Classic entry its Bluetooth LE side. The device works without it, so it is listed even
+    /// when Windows can't open that side; the next change to it tries again.
+    /// </summary>
+    private async Task AttachTwinAsync(PairedSonyDevice sony, string leId)
+    {
+        try
+        {
+            if (await BluetoothLEDevice.FromIdAsync(leId) is { } le)
+            {
+                sony.AttachLe(le);
+                _byLeId[leId] = sony;
+                return;
+            }
+            Log.Warn($"[{sony.Name}] Windows couldn't open its Bluetooth LE side");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"[{sony.Name}] Windows couldn't open its Bluetooth LE side: {ex.Message}");
+        }
+        _skipped.Add(leId);
     }
 
     private async Task OnLeAddedAsync(string id)
