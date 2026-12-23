@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using FluentAvalonia.UI.Controls;
@@ -12,12 +13,10 @@ namespace OpenSSC.Views.Features;
 /// </summary>
 public class FeatureView : UserControl
 {
-    private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
         if (DataContext is FeatureViewModel feature && Content is FASettingsExpander card)
-            card.IconSource = new FAFontIconSource { Glyph = feature.Glyph, FontFamily = IconFont };
+            card.IconSource = new FAFontIconSource { Glyph = feature.Glyph, FontFamily = (FontFamily)Application.Current!.FindResource("IconFont")! };
     }
 }

@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sty="using:FluentAvalonia.Styling"
         x:Class="OpenSSC.Flyouts.FlyoutWindow"
         Title="OpenSSC flyout"
         WindowDecorations="None"
@@ -30,6 +31,14 @@
           <SolidColorBrush x:Key="OsdForeground" Color="#E4000000" />
           <SolidColorBrush x:Key="OsdTrack" Color="#72000000" />
         </ResourceDictionary>
+        <!-- The colours of the user's contrast theme. The theme's accent brush is the background colour there. -->
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+          <SolidColorBrush x:Key="OsdBackground" Color="{DynamicResource SystemColorWindowColor}" />
+          <SolidColorBrush x:Key="OsdBorder" Color="{DynamicResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="OsdForeground" Color="{DynamicResource SystemColorWindowTextColor}" />
+          <SolidColorBrush x:Key="OsdTrack" Color="{DynamicResource SystemColorGrayTextColor}" />
+          <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+        </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Window.Resources>
@@ -50,8 +59,8 @@
     </Border.Transitions>
     <Grid ColumnDefinitions="41,Auto,Auto" Height="46">
       <TextBlock x:Name="GlyphText"
+                 Classes="Glyph"
                  Grid.Column="0"
-                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                  FontSize="16"
                  Foreground="{DynamicResource OsdForeground}"
                  HorizontalAlignment="Center"
