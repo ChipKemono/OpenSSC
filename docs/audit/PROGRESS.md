@@ -2,26 +2,24 @@
 
 Branch: `audit/refactor`. Read this first when resuming.
 
-## Status (2026-12-22)
+## Status (2026-12-23)
 
 | Phase | State |
 | --- | --- |
 | 1. Understand | Done: [ARCHITECTURE.md](ARCHITECTURE.md), [PROTOCOLS.md](PROTOCOLS.md) |
 | 2. Audit | Done: [FINDINGS.md](FINDINGS.md), with the status of each finding and the protocol questions |
-| 3. Tests | Mostly done: 1,201 tests (110 before). The Music Centre protocols still need their byte tests merged |
-| 4. Refactor | Mostly done: see the open findings |
-| 5. Report | Not started. No measurements after the changes yet |
+| 3. Tests | Done: 1,805 tests (110 before), listed in the test matrix in PROTOCOLS.md |
+| 4. Refactor | Done: no finding is open. The changes were reviewed, the Bluetooth project line by line |
+| 5. Report | Done: [REPORT.md](REPORT.md) |
 
-Last full run, on the merged code: 0 failed, 0 warnings.
+Last full run, in Release on Linux: 0 warnings, 1,802 passed, 3 failed. The 3 test how Windows locks and replaces files.
 
 ## Next
 
-1. Merge `audit/tests-mc` (byte tests for Tandem and MC1, written against `9b404c5`). Expect to adapt them to later fixes. Then list them in the test matrix.
-2. Finish or drop the last commit of `audit/fix-views` (flyout colours in high contrast, untested). Everything before it is merged.
-3. Open findings: U38, U44, U46, U47, U48, and the message for Music Centre cards in U01.
-4. Review the whole diff `afd1d08..HEAD`. A review was begun and stopped without a result. The Bluetooth project needs it most: it has almost no tests. The start-up and accessibility fixes have not been reviewed by anyone but their author.
-5. Measure again with `tools/Measure-App.ps1` on a Release build and compare with the baseline. Run `tools/Test-Coverage.ps1`.
-6. Write `REPORT.md`, with a checklist for real devices.
+Both need Windows, and the work moved to Linux before they could be done:
+
+1. Run all tests, and `tools/Measure-App.ps1` on a Release build. Compare with the baseline below.
+2. Go through the checklist in REPORT.md with real devices.
 
 Recommend only: Avalonia 12.2.2, xunit.v3 4.0.4.
 

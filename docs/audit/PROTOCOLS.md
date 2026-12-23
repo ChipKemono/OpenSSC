@@ -252,7 +252,7 @@ The host asks for everything. **No device has been tried.**
 
 ## README claims checked against the code
 
-| Claim | Finding |
+| Claim | Finding when the audit started |
 | --- | --- |
 | "OpenSSC reconnects automatically, backing off to once a minute" | **Not when another app keeps taking the channel.** Each short success resets the back-off, so it retries every 3 s |
 | Music Center support "has not been tested on hardware yet" | Out of date: HT-MT300 has been used |
@@ -325,6 +325,33 @@ Every item above, and what tests it. **Source** says where the expected bytes co
 | Capability detection | `FeatureCatalogTests.EachKindOfDeviceGetsItsCards`, `ADeviceWithoutKnownCapabilitiesGetsNoControls`, `IsHandled_AgreesWithTheCardsForEveryCapability`, `Support_TellsWhyACapabilityHasNoControl` | specification. |
 | Model catalogue | `ModelCatalogTests.Match_FindsEveryEntryByItsNamesAndAliases`, `Names_AreUnique`, `Match_FindsNothingInOtherNames`, `GuessFamily_AgreesWithTheCatalogueWhereItKnowsThePrefix` | repository notes. All 117 entries, plain and with an LE_ prefix. |
 | Fuzzing, all decoders and cards | `DecoderFuzzTests.RandomPayloads_NeverThrow`, `CardFuzzTests.RandomMessages_NeitherFailNorSendAnything` | code only. Fixed seeds: 2 x 4,000 payloads for the decoders, 4 x 3,000 messages for the cards of both generations. |
+| T1 | `TandemHandshakeTests.ADeviceThatNeverSpeaks_IsGivenUpAfterTwelveSeconds`, `AQuietDevice_IsAskedToIntroduceItself`, `ADeviceThatDoesNotEvenAcknowledge_GetsTwoRequestsTenTimesAndIsLetGo` | repository notes |
+| T2 | `TandemHandshakeTests.FromVersion5000_EveryStepIsAnnounced`, `TheTime_IsTheClocksInBcd`, `ADescriptionWithoutAnEnd_IsUsedAfterThirtySeconds` | repository notes |
+| T3 | `TandemHandshakeTests.BeforeVersion5000_TheHostSaysItIsInFront` | repository notes |
+| T4 | `TandemHandshakeTests`, `TandemSettingsTests` | repository notes |
+| T5 | `TandemPlaybackTests.ADirectLevel_IsAskedSetAndFollowed`, `ALevelInSteps_GoesUpAndDown` | repository notes |
+| T6 | `TandemPlaybackTests.Mute_RepeatsWhetherItIsDirect` | repository notes |
+| T7, T8, T9 | `TandemSettingsTests.ATree_BecomesTheseControls`, `EveryTypeOfSetting_HasItsArea`, `ALongList_IsPutTogetherFromItsParts`, `ChangedSettings_AreReadAgain`, `ManyChangesDuringAQuery_AreReadWithOneMore` | repository notes |
+| T10 | `TandemSettingsTests.AList_IsAddressedByItsChoice`, `AnOnOffSetting_IsOneByte`, `ANumber_IsTwoBytesWithItsDecimals`, `ASlider_IsOneSignedByte`, `AText_IsShownAndCannotBeWritten`, `TheEqualiser_HasPresetsBandsAndLevels` | repository notes. High/medium/low, up/down, actions and lists with a caution are code only (`TandemCharacterisationTests`) |
+| T11 | `TandemPlaybackTests.NumberedSources_AreAskedPickedAndFollowed`, `UnnumberedSources_ArePickedAndFollowed`, `ASourceTheDeviceDoesNotSwitchTo_IsReportedAfterFiveSeconds` | repository notes |
+| T12 | `TandemPlaybackTests.NamesGivenByTheOwner_ReplaceTheUsualOnes` | repository notes |
+| T13 | `TandemPlaybackTests.ADeviceThatStaysAfterLeavingBluetooth_NeedsNoMoreWarnings`, `ADeviceThatIsGoneAfterLeavingBluetooth_LosesItsChannel`, `BeforeVersion5000_LeavingBluetoothIsNotChecked` | repository notes |
+| T14 | `TandemPlaybackTests.TheBattery_IsAskedForIfThereIsOne`, `ABatteryLevel_IsRead` | repository notes |
+| T15 | `TandemHandshakeTests.ADeviceThatStartsOverAtAnyStep_IsSetUpAgain`, `ADeviceThatStartsOverLater_IsSetUpAgain`, `ADeviceThatAlwaysStartsOver_IsGivenUpAfterThreeTries` | repository notes |
+| T16 | `TandemHandshakeTests.AGoodbyeDuringSetUp_IsASessionException`, `AGoodbyeAfterSetUp_ClosesTheChannel` | repository notes |
+| M1 | `Mc1HandshakeTests.TheProtocolVersion_IsAskedForTwice`, `ADeviceThatNeverAnswers_IsGivenUp` | repository notes |
+| M2, M5 | `Mc1HandshakeTests.HostInformation_IsSentIfWanted`, `TheTime_IsTheClocksInBcd` | repository notes |
+| M3, M4 | `Mc1HandshakeTests.TheHost_AsksForEverythingInThisOrder`, `AMissingReply_CostsOnlyWhatItWasAbout`, `WithoutAListOfFunctions_NothingIsAskedAbout` | repository notes |
+| M6 | `Mc1PlaybackTests.ALevel_IsAskedSetAndFollowed`, `ALevelWithoutARange_IsLeftOut` | repository notes |
+| M7 | `Mc1PlaybackTests.ALevelInSteps_GoesUpAndDown` | repository notes |
+| M8 | `Mc1PlaybackTests.Mute_IsAskedAndSet` | repository notes |
+| M9 | `Mc1PlaybackTests.Sources_AreAskedPickedAndFollowed`, `AListOfSources_IsReadAsFarAsItGoes` | repository notes |
+| M10 | `Mc1SettingTreeTests` (4 tests), `Mc1SettingsTests.Settings_AreAskedForInTheTreesOrder`, `ABadArchive_CostsOnlyTheSettings` | repository notes |
+| M11 | `Mc1SettingsTests.AStatus_SaysWhetherASettingCanBeUsed`, `ANewStatus_ChangesTheNameAndAvailability`, `ANewStatus_ChangesTheRangeAndKeepsTheValue`, `ANewStatus_ChangesTheChoices` | repository notes. The bytes between the name and the values are code only (`Mc1CharacterisationTests`) |
+| M12 | `Mc1SettingsTests.AValue_IsAskedSetAndFollowed`, `AText_IsWrittenAsUtf8`, `AnAction_IsConfirmedAndSentWithoutAValue` | repository notes |
+| M13 | `Mc1PlaybackTests.TurningOffAndRestarting_IsConfirmedAndSentOnce` | repository notes |
+| M14 | `Mc1PlaybackTests.TheBattery_IsAskedForIfThereIsOne`, `ABatteryLevel_IsRead` | repository notes |
+| Tandem and MC1 over a poor link, cut short and at random | `MusicCentreLinkTests`, `TandemRobustnessTests`, `Mc1RobustnessTests`, `MusicCentrePayloadTests` | code only |
 | P1 | `BluetoothTests.FastPairAdvert`, `FastPairTests`. Receiving adverts: Windows API, manual check | Google's public specification |
 | P2, P3 | `FastPairTests` with a fake radio: finding, comparing a number, failing, cancelling. The search and the pairing itself: Windows API, manual check |  |
 | P4 | `FastPairTests` | code only |
@@ -337,4 +364,3 @@ Every item above, and what tests it. **Source** says where the expected bytes co
 | S4, S5 malformed or truncated replies in the handshake | Only a missing series reply and the string reader's truncation are tested, not each identity reply cut short inside a session. |
 | Declared but unused groups (identity 02/03, firmware, LE Audio, logging, hearing safety, generation 1 sensing and playback) | PROTOCOLS.md lists them as unused; no code sends or reads them. |
 | Real hardware | Not allowed for this task. Everything marked characterisation still needs a device to confirm it. |
-| T1 to T16, M1 to M14 | Tested by `MusicCentreTests`, `MusicCentreFailureTests` and `MusicCentreFeatureTests`, but not yet listed item by item. Tests with literal bytes are on branch `audit/tests-mc`; they are not reviewed or merged. |

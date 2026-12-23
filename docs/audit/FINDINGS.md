@@ -1,15 +1,15 @@
 # Findings
 
-112 findings. Two reviewers read the code; two others then tried to refute every finding, and the severity here is the one after that check. File and line refer to commit `afd1d08`, before any change. C is the core and Bluetooth code, U the app, M what the second pair of reviewers or the work itself turned up.
+118 findings. Two reviewers read the code; two others then tried to refute every finding, and the severity here is the one after that check. File and line refer to commit `afd1d08`, before any change. C is the core and Bluetooth code, U the app, M what the second pair of reviewers or the work itself turned up.
 
 "Suspected" means that the code shows the fault but whether it happens depends on Windows or a device, which couldn't be tried. No finding was Critical.
 
 | Severity | Fixed | Partly fixed | Deferred | Question | Rejected | Open | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | High | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
-| Medium | 19 | 2 | 0 | 0 | 0 | 0 | 21 |
-| Low | 63 | 10 | 6 | 3 | 1 | 5 | 88 |
-| **Total** | 85 | 12 | 6 | 3 | 1 | 5 | 112 |
+| Medium | 20 | 1 | 0 | 0 | 0 | 0 | 21 |
+| Low | 73 | 11 | 6 | 3 | 1 | 0 | 94 |
+| **Total** | 96 | 12 | 6 | 3 | 1 | 0 | 118 |
 
 ## Overview
 
@@ -29,7 +29,7 @@
 | [C12](#c12) | Medium | SDP lookup errors are reported as 'service not found' | Fixed | `a399a82` |
 | [C13](#c13) | Medium (suspected) | LE link events can bypass the reconnect back-off | Fixed | `a399a82` |
 | [C20](#c20) | Medium (suspected) | The Music Centre service is not offered again after a failed start | Fixed | `a3a0218` |
-| [U01](#u01) | Medium | A setting the device never acknowledged stays on screen as if it had been applied | Partly fixed | `273d041` |
+| [U01](#u01) | Medium | A setting the device never acknowledged stays on screen as if it had been applied | Fixed | `273d041`, `53b5624` |
 | [U03](#u03) | Medium | Controls have no accessible names | Fixed | `7d2334d`, `48fd28a` |
 | [U05](#u05) | Medium | A device notification during a slider drag throws away the user's edit | Fixed | `273d041` |
 | [U16](#u16) | Medium | Raw .NET and Windows error text is shown to the user | Fixed | `a399a82` |
@@ -67,7 +67,7 @@
 | [C39](#c39) | Low (suspected) | The 'still there' check also counts time spent waiting to send | Deferred |  |
 | [C40](#c40) | Low | Tandem number values are not checked against the item's range | Fixed | `dc1edca` |
 | [C41](#c41) | Low (suspected) | Commands that must not repeat are resent like settings | Partly fixed | `dc1edca` |
-| [C42](#c42) | Low | Change messages start untracked, unmerged query tasks | Fixed | `dc1edca` |
+| [C42](#c42) | Low | Change messages start untracked, unmerged query tasks | Fixed | `dc1edca`, `aa89da0` |
 | [C43](#c43) | Low | Malformed frames are counted but never logged | Fixed | `8f83f91` |
 | [C44](#c44) | Low | Exceptions are logged without stack trace, and trace strings are always built | Fixed | `588e267` |
 | [C45](#c45) | Low | Old attempt is not cancelled, and background connection tasks have no error handler | Fixed | `a399a82` |
@@ -107,17 +107,17 @@
 | [U35](#u35) | Low | Pairing accepts a PIN comparison without showing it to the user | Fixed | `44c8ca8` |
 | [U36](#u36) | Low | Fast Pair pop-up can't be reached by keyboard and closes after 20 seconds | Fixed | `572468d` |
 | [U37](#u37) | Low | No handling for exceptions on the UI thread, and "Open log folder" can throw | Fixed | `91fe354` |
-| [U38](#u38) | Low | Rapid clicks queue an unlimited number of writes | Open |  |
+| [U38](#u38) | Low | Rapid clicks queue an unlimited number of writes | Fixed | `53b5624` |
 | [U39](#u39) | Low (suspected) | Hidden app keeps asking every device for its battery level each minute | Deferred |  |
 | [U40](#u40) | Low | Session tokens and event handlers aren't cleaned up | Fixed | `6daaba9` |
 | [U41](#u41) | Low | Primary battery level isn't cleared when both earbuds report unknown | Fixed | `6daaba9` |
 | [U42](#u42) | Low (suspected) | DeviceRegistry start-up errors are discarded | Fixed | `a3a0218` |
 | [U43](#u43) | Low | DJ effect text tells the user to drag, but dragging is ignored on purpose | Fixed | `f5290c4` |
-| [U44](#u44) | Low | Inconsistent or vague labels | Open |  |
+| [U44](#u44) | Low | Inconsistent or vague labels | Fixed | `53b5624` |
 | [U45](#u45) | Low (suspected) | General setting list always offers at least four choices | Question |  |
-| [U46](#u46) | Low | The log records device names, addresses and all traffic by default, and the app doesn't say so | Open | `588e267` |
-| [U47](#u47) | Low | No access keys, shortcuts or expected Enter/Escape behaviour | Open |  |
-| [U48](#u48) | Low | Flyout colours are fixed and ignore high contrast themes | Open |  |
+| [U46](#u46) | Low | The log records device names, addresses and all traffic by default, and the app doesn't say so | Fixed | `588e267`, `53b5624` |
+| [U47](#u47) | Low | No access keys, shortcuts or expected Enter/Escape behaviour | Partly fixed | `53b5624` |
+| [U48](#u48) | Low | Flyout colours are fixed and ignore high contrast themes | Fixed | `5911219` |
 | [U49](#u49) | Low | DeviceViewModel has too many responsibilities, including reading and building protocol bytes | Fixed | `d6ea52d` |
 | [U50](#u50) | Low | Adding a card means editing several lists that must agree | Partly fixed | `273d041` |
 | [U51](#u51) | Low | Services are created or called statically, so parts of the UI can't be tested | Partly fixed | `44c8ca8`, `2ebd852` |
@@ -127,6 +127,12 @@
 | [M02](#m02) | Low | Fast Pair scanning runs while a Music Centre session is being set up or retried | Fixed | `6daaba9` |
 | [M03](#m03) | Low | The device page opens on the Connections tab instead of the first | Fixed | `6daaba9` |
 | [M06](#m06) | Low | A question the device asks at the end of set-up was never answered | Fixed | `b2c6166` |
+| [M07](#m07) | Low | Items of a Tandem settings tree that list each other are built again for every path | Fixed | `aa89da0` |
+| [M08](#m08) | Low | An opening message that is cut short still changes the protocol version | Fixed | `aa89da0` |
+| [M09](#m09) | Low (suspected) | A device isn't listed when Windows can't open its Bluetooth LE side | Fixed | `3343952` |
+| [M10](#m10) | Low (suspected) | A Bluetooth LE channel that opens as the attempt runs out of time is never closed | Fixed | `3343952` |
+| [M11](#m11) | Low | A device that hangs while OpenSSC exits takes up the time for the others | Fixed | `3343952` |
+| [M12](#m12) | Low | A pairing waits for an answer about its number after the pop-up was dismissed | Fixed | `3343952` |
 
 ## Details
 
@@ -267,7 +273,7 @@
 - Problem: Send() (86-90) is fire-and-forget, and SendAndLogAsync (98-103) only writes Log.Warn when the device doesn't acknowledge. Almost every Sound Connect card uses it: toggles and lists (Generic/GenericSettingViewModel.cs:102-105), power actions including factory reset (Power/PowerActionsViewModel.cs:47,56,66), lighting, equaliser and noise control. Nothing restores the last reported value or tells the user. The Music Centre path (MusicCentre/DeviceControlViewModel.cs:170-181) does roll back, but silently.
 - Effect: When a write is lost, the switch shows On while the device is still Off, and a factory reset or power-off that did nothing looks like it worked. This contradicts docs/ARCHITECTURE.md:56, which says the screen always shows what the device reports.
 - Proposed: If the session is still open, re-send the card's own InitialQueries (the pattern already used at DeviceViewModel.cs:422-425) and show a short message on the card. Exempt power-off and factory reset when the session closes, because the device may switch off before acknowledging.
-- **Partly fixed** in `273d041`. The card says that the device didn't confirm the change and reads the setting again. The cards of Music Centre devices still lack that message.
+- **Fixed** in `273d041`, `53b5624`. The card says that the device didn't confirm the change and reads the setting again. So do the cards of Music Centre devices.
 
 <a id="u03"></a>
 **U03. Controls have no accessible names**  
@@ -602,7 +608,7 @@
 - Problem: Every 'changed' message starts a new Task.Run that queries the affected items with CancellationToken.None. Several in a row are not merged.
 - Effect: A burst of changes queues repeated queries on a link that allows one frame at a time, and the tasks outlive the session.
 - Proposed: Keep a small set of queries that are already queued and skip items in it. A dedicated worker is more than this needs.
-- **Fixed** in `dc1edca`. Several changes of one setting lead to one query.
+- **Fixed** in `dc1edca`, `aa89da0`. Several changes of one setting lead to one query, also when they arrive while the setting is being read.
 
 <a id="c43"></a>
 **C43. Malformed frames are counted but never logged**  
@@ -962,7 +968,7 @@
 - Problem: Write() (152) starts WriteAsync without waiting, and the stepper and action commands (127-137) are void, so they stay enabled. A Music Centre write can take up to 10 attempts. The noise cancelling optimiser's Start (NoiseControl/NcOptimizerViewModel.cs:78-79) can also be pressed repeatedly.
 - Effect: Clicking volume plus several times on a slow link keeps changing the volume after the user has stopped, and an action can be sent more than once.
 - Proposed: Make action commands async so they are disabled while running. Stepper messages only carry plus or minus one, so clicks can't be merged into one write. Ignore or cap clicks while one is waiting, and don't change the bytes.
-- **Open**.
+- **Fixed** in `53b5624`. Up to three presses of "raise" or "lower" wait for the device; an action or the optimiser ignores presses until the device has the first. The buttons stay enabled, because disabling one would take the keyboard focus away from it.
 
 <a id="u39"></a>
 **U39. Hidden app keeps asking every device for its battery level each minute** (suspected)  
@@ -1016,7 +1022,7 @@
 - Problem: Examples: "Exit" in the tray menu (App.axaml.cs:127) but "Quit" on the settings page (SettingsView.axaml:75-80); "Custom sound mode" (CustomEqViewModel.cs:56) for what another card calls "ULT mode" (SoundEffectViewModel.cs:22); "Device setting 1" and "Option 1" (GeneralSettingViewModel.cs:24,28,70); "Not available right now" without a reason (FeatureViewModel.cs:123); "Log settings traffic" in the settings page.
 - Effect: The user can't tell what some settings do or why they are disabled, and the same thing has two names.
 - Proposed: Use one term for each concept, give the reason when it is known, show the name the device supplies, and hide generic settings that have no name or put them under an "Unidentified settings" heading.
-- **Open**.
+- **Fixed** in `53b5624`. "Quit" and the name of the sound mode are the same everywhere, and settings without a name are called unidentified. "Not available right now" stays where the protocol gives no reason.
 
 <a id="u45"></a>
 **U45. General setting list always offers at least four choices** (suspected)  
@@ -1034,7 +1040,7 @@
 - Problem: Protocol tracing is on by default (AppSettings.cs:25). The log contains device names and Bluetooth addresses, including those of other paired hosts (PairedHostsViewModel.cs:102). The settings page (60-72) doesn't mention this.
 - Effect: A user who attaches the log to a public bug report shares the names and addresses of their phone and other devices without knowing it.
 - Proposed: Add one sentence on the settings page and mask part of each address. Keep tracing on by default, since the log exists to diagnose device problems.
-- **Open** in `588e267`. Addresses are masked now, but the settings page still doesn't say that all traffic is logged by default.
+- **Fixed** in `588e267`, `53b5624`. Addresses are masked, and the settings page says that messages are logged unless it is turned off, and what they can hold.
 
 <a id="u47"></a>
 **U47. No access keys, shortcuts or expected Enter/Escape behaviour**  
@@ -1043,7 +1049,7 @@
 - Problem: There are no key bindings, hot keys or access keys in any view. Escape doesn't leave Settings (72). Enter doesn't save the Music Centre text field (Views/Features/DeviceControlEditorView.axaml:33-34), and that field doesn't apply DeviceControl.MaximumLength (src/OpenSSC.Core/MusicCentre/DeviceControl.cs:62). A device update also replaces text that is being typed (MusicCentre/DeviceControlViewModel.cs:82).
 - Effect: Keyboard use is slower than in other Windows apps. A name that is too long is cut without warning, and typed text can be lost.
 - Proposed: Do the text field first: Enter to save, and don't overwrite unsaved text. MaximumLength counts UTF-8 bytes, not characters, so MaxLength alone isn't exact for accented or Asian text; check the byte count as well.
-- **Open**.
+- **Partly fixed** in `53b5624`. Enter saves a text and Escape restores it, a text that is too long can't be saved, and a report no longer replaces what is being typed. Escape leaves Settings. Access keys were not added.
 
 <a id="u48"></a>
 **U48. Flyout colours are fixed and ignore high contrast themes**  
@@ -1052,7 +1058,7 @@
 - Problem: FlyoutWindow.axaml:18-35 and NearbyDevicePopup.axaml:18-31 define their own light and dark colours instead of theme resources, with no high contrast variant. The icon font name is also repeated in three places (Views/Features/FeatureView.cs:15, FlyoutWindow.axaml:54, Styles/AppStyles.axaml:5).
 - Effect: Users of a Windows contrast theme get flyouts that don't follow their colours. Changing the icon font means editing three files.
 - Proposed: Use the theme's surface, text and border resources, add a high contrast variant, and define the icon font once as a resource.
-- **Open**. Begun on branch `audit/fix-views`, not tested and not merged.
+- **Fixed** in `5911219`. Flyouts and the pop-up use the colours of a contrast theme, and the icon font is named once.
 
 <a id="u49"></a>
 **U49. DeviceViewModel has too many responsibilities, including reading and building protocol bytes**  
@@ -1125,6 +1131,48 @@
 `src/OpenSSC/ViewModels/DeviceViewModel.cs`
 
 - **Fixed** in `b2c6166`. It is kept and answered once the page is ready.
+
+<a id="m07"></a>
+**M07. Items of a Tandem settings tree that list each other are built again for every path**  
+`src/OpenSSC.Core/MusicCentre/Tandem/TandemSettingTree.cs`
+
+- Problem: Nine items that list each other became 986,409 controls. No device is known to send such a tree.
+- **Fixed** in `aa89da0`. Each item is shown once.
+
+<a id="m08"></a>
+**M08. An opening message that is cut short still changes the protocol version**  
+`src/OpenSSC.Core/MusicCentre/Tandem/TandemSession.cs`
+
+- Problem: The version decides how a source is picked, so a damaged message could change what is sent afterwards.
+- **Fixed** in `aa89da0`. Nothing in the message counts until all of it has been read.
+
+<a id="m09"></a>
+**M09. A device isn't listed when Windows can't open its Bluetooth LE side** (suspected)  
+`src/OpenSSC.Bluetooth/Discovery/PairedDeviceWatcher.cs`
+
+- Problem: An error from Windows at that moment ended the step before the device was reported, and it stayed missing until OpenSSC was started again.
+- **Fixed** in `3343952`. The device is listed without its LE side, and the next change to that side tries again. Not tried with Windows.
+
+<a id="m10"></a>
+**M10. A Bluetooth LE channel that opens as the attempt runs out of time is never closed** (suspected)  
+`src/OpenSSC.Bluetooth/Discovery/PairedSonyDevice.cs`
+
+- Problem: The forgotten channel asks Windows to keep the link up.
+- **Fixed** in `3343952`. It is closed. Not tried with Windows.
+
+<a id="m11"></a>
+**M11. A device that hangs while OpenSSC exits takes up the time for the others**  
+`src/OpenSSC/Services/DeviceRegistry.cs`
+
+- Problem: Devices were let go one after the other, within 5 seconds in all, or 2 when Windows signs out.
+- **Fixed** in `3343952`. All are let go at once.
+
+<a id="m12"></a>
+**M12. A pairing waits for an answer about its number after the pop-up was dismissed**  
+`src/OpenSSC/ViewModels/NearbyDeviceViewModel.cs`
+
+- Problem: The question appeared in a hidden window. Until the pairing gave up, no other device was offered.
+- **Fixed** in `3343952`. The answer is no.
 
 ## Protocol questions
 
