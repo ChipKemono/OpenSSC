@@ -1,0 +1,159 @@
+# Makes a release: tests, builds the packages for Windows and Linux, and puts them on the Releases page.
+# Start it under Actions > Release > Run workflow, or with: gh workflow run release.yml -f version=1.0.0
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 1.0.0 or 1.0.0-beta.1
+        required: true
+        type: string
+      draft:
+        description: Make a draft, to look at before you publish it
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version
+        run: |
+          if [[ ! $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::'$VERSION' is not a version like 1.0.0 or 1.0.0-beta.1"; exit 1
+          fi
+          if [[ $GITHUB_REF != refs/heads/main ]]; then
+            echo "::error::Releases are made from main, not from $GITHUB_REF_NAME"; exit 1
+          fi
+          if [[ -n $(git ls-remote --tags origin "refs/tags/v$VERSION") ]]; then
+            echo "::error::v$VERSION is already released; choose a higher version"; exit 1
+          fi
+
+  test:
+    needs: check
+    uses: ./.github/workflows/build.yml
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) { choco install innosetup --yes --no-progress }
+      - name: Build the packages
+        shell: pwsh
+        run: ./packaging/windows/build.ps1 -Version $env:VERSION -Output artifacts/packages
+      - name: Install and uninstall
+        shell: pwsh
+        run: |
+          $folder = "$env:LOCALAPPDATA/Programs/OpenSSC"
+          $silent = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          $setup = Start-Process (Get-Item artifacts/packages/*-setup.exe).FullName $silent -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup ended with $($setup.ExitCode)" }
+          $installed = (Get-Item "$folder/OpenSSC.exe").VersionInfo.ProductVersion
+          if (-not $installed.StartsWith($env:VERSION)) { throw "Installed version $installed" }
+          Start-Process "$folder/unins000.exe" $silent -Wait
+          if (Test-Path "$folder/OpenSSC.exe") { throw 'Uninstalling left OpenSSC behind' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-windows
+          path: artifacts/packages/*
+          if-no-files-found: error
+
+  linux:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NFPM_VERSION: 2.49.2
+      NFPM_SHA256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install nfpm
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nfpm.tar.gz" "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "$NFPM_SHA256  $RUNNER_TEMP/nfpm.tar.gz" | sha256sum --check
+          sudo tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C /usr/local/bin nfpm
+      - name: Build the packages
+        run: packaging/linux/build.sh "$VERSION" artifacts/packages
+      - name: Install and start on Ubuntu, Debian and Fedora
+        run: |
+          for image in ubuntu:24.04 debian:13 fedora:latest; do
+            docker run --rm -v "$PWD/artifacts/packages:/packages:ro" -v "$PWD/packaging/linux/try.sh:/try.sh:ro" "$image" bash /try.sh
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-linux
+          path: artifacts/packages/*
+          if-no-files-found: error
+
+  publish:
+    needs: [test, windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRAFT: ${{ inputs.draft }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: packages
+          merge-multiple: true
+      - name: Create the release
+        run: |
+          tag=v$VERSION
+          (cd packages && sha256sum -- * > SHA256SUMS)
+
+          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          {
+            echo "| System | Download |"
+            echo "| --- | --- |"
+            echo "| Windows 10 (2004 or later), 11 | \`OpenSSC-$VERSION-windows-x64-setup.exe\`, or the \`.zip\` to run without installing |"
+            echo "| Fedora | \`OpenSSC-$VERSION-linux-x64.rpm\` |"
+            echo "| Debian, Ubuntu | \`OpenSSC-$VERSION-linux-x64.deb\` |"
+            echo "| Other Linux | \`OpenSSC-$VERSION-linux-x64.tar.gz\` |"
+            if [[ -n $previous ]]; then
+              printf '\n## Changes since %s\n\n' "$previous"
+              git log --no-merges --reverse --format='- %s' "$previous..HEAD"
+            fi
+          } > notes.md
+
+          # Running it again for the same version replaces the draft.
+          if [[ $(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null) == true ]]; then
+            gh release delete "$tag" --yes
+          fi
+
+          options=()
+          if [[ $DRAFT == true ]]; then options+=(--draft); fi
+          if [[ $VERSION == *-* ]]; then options+=(--prerelease); fi
+          url=$(gh release create "$tag" packages/* --target "$GITHUB_SHA" --title "OpenSSC $VERSION" --notes-file notes.md "${options[@]}")
+          echo "[OpenSSC $VERSION]($url)" >> "$GITHUB_STEP_SUMMARY"

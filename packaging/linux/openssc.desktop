@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OpenSSC
+GenericName=Headphone and speaker settings
+Comment=Settings for Sony headphones, earbuds and speakers
+Exec=openssc
+Icon=openssc
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=Sony;Bluetooth;headphones;earbuds;speaker;equaliser;noise cancelling;
+StartupWMClass=OpenSSC

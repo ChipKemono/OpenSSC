@@ -4,7 +4,12 @@
 # Windows-only files keep CRLF everywhere.
 *.sln text eol=crlf
 *.ps1 text eol=crlf
+*.iss text eol=crlf
 
 # Binary assets
 *.ico binary
 *.png binary
+
+# Scripts for Linux need LF everywhere.
+*.sh text eol=lf
+*.desktop text eol=lf

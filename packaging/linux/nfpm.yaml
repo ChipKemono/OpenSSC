@@ -1,0 +1,67 @@
+# The .deb and .rpm packages. build.sh fills in the version and the folder; see https://nfpm.goreleaser.com
+name: openssc
+arch: amd64
+version: ${VERSION}
+section: sound
+priority: optional
+maintainer: OpenSSC contributors <ChipKemono@users.noreply.github.com>
+vendor: OpenSSC contributors
+homepage: https://github.com/ChipKemono/OpenSSC
+license: GPL-3.0-or-later
+description: |
+  Settings for Sony headphones, earbuds and speakers.
+  Changes noise cancelling, the equaliser, buttons, lights and more over
+  Bluetooth. Not made by or affiliated with Sony.
+
+contents:
+  - src: ${APP_DIR}/
+    dst: /usr/lib/openssc
+    type: tree
+    expand: true
+  - src: /usr/lib/openssc/OpenSSC
+    dst: /usr/bin/openssc
+    type: symlink
+  - src: packaging/linux/openssc.desktop
+    dst: /usr/share/applications/openssc.desktop
+    file_info: { mode: 0644 }
+  - src: src/OpenSSC/Assets/openssc.png
+    dst: /usr/share/icons/hicolor/256x256/apps/openssc.png
+    file_info: { mode: 0644 }
+  - src: LICENSE
+    dst: /usr/share/licenses/openssc/LICENSE
+    file_info: { mode: 0644 }
+    packager: rpm
+  - src: LICENSE
+    dst: /usr/share/doc/openssc/copyright
+    file_info: { mode: 0644 }
+    packager: deb
+
+# .NET itself is included. These are the libraries it and Avalonia load from the system.
+overrides:
+  deb:
+    depends:
+      - bluez
+      - libc6
+      - libstdc++6
+      - libfontconfig1
+      - libice6
+      - libsm6
+      - libx11-6
+      - libxcursor1
+      - libxext6
+      - libxi6
+      - libxrandr2
+      - libicu78 | libicu76 | libicu74 | libicu72 | libicu70 | libicu67
+  rpm:
+    depends:
+      - bluez
+      - fontconfig
+      - libicu
+      - libstdc++
+      - libICE
+      - libSM
+      - libX11
+      - libXcursor
+      - libXext
+      - libXi
+      - libXrandr
