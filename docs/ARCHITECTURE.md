@@ -137,4 +137,32 @@ No test uses Bluetooth. There are two kinds of fake device.
 - `tests/OpenSSC.App.Tests` drives the real view-models against the simulator, and renders every page of the demo devices headlessly. That test fails on any XAML binding error and writes PNG snapshots to `tests/OpenSSC.App.Tests/snapshots/`.
 - `OpenSSC --demo` runs the full app with the simulated devices.
 - `tools/Test-Coverage.ps1` prints the coverage of both projects together, and `tools/Measure-App.ps1` measures start-up, memory and idle CPU in demo mode.
-- `.github/workflows/build.yml` builds with warnings as errors and runs the tests. The analyser rules that are off, and why, are in `.editorconfig`.
+- `.github/workflows/build.yml` builds with warnings as errors and runs the tests. `release.yml` makes a release ([RELEASING.md](RELEASING.md)). The analyser rules that are off, and why, are in `.editorconfig`.
+
+## Looking at a device's messages
+
+The log has every message exchanged with your devices: `%LocalAppData%\OpenSSC\logs\openssc.log`, or `~/.local/share/OpenSSC/logs/openssc.log` on Linux. **System › About this device** in the app lists the features a device reported, and which of them OpenSSC supports.
+
+`tools/Probe` sends raw messages on a device's settings channel and prints every reply. Close OpenSSC first, because a device accepts one settings client at a time.
+
+```
+dotnet run --project tools/Probe -- "WH-1000XM5" 0C:0000 0C:0600 0E:0600 wait5
+```
+
+Arguments are `<frame type>:<hex payload>` (0C for table 1, 0E for table 2, 00 or 02 for Music Center devices); `waitN` listens for N seconds.
+
+To see which services a device offers, and so which protocol it speaks:
+
+```
+dotnet run --project tools/Probe -- "HT-MT300" services
+```
+
+If the list has no service that OpenSSC knows, check whether the device opens the channel itself:
+
+```
+dotnet run --project tools/Probe -- "HT-MT300" listen wait10
+```
+
+## Language
+
+OpenSSC is in English only. Its text is in the code, not in resource files.
