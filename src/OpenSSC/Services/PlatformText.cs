@@ -9,7 +9,7 @@ public static class PlatformText
 
     public static string StartWithSystemDescription { get; } = Windows
         ? "Start in the notification area when you sign in, so flyouts work right away"
-        : "Start in the system tray, so flyouts work right away";
+        : "Start in the system tray, so notifications work right away";
 
     public static string StartWithSystemNotChanged { get; } = $"{StartWithSystem} wasn't changed";
 
@@ -17,8 +17,15 @@ public static class PlatformText
         ? "Windows didn't let OpenSSC change this. The log has the details."
         : "The autostart entry couldn't be changed. The log has the details.";
 
-    public static string FlyoutsDescription { get; } =
-        $"{(Windows ? "Windows-style pop-ups above the taskbar" : "Pop-ups at the bottom of the screen")}. They never take focus, and clicks pass through them.";
+    public static string NoticesSection { get; } = Windows ? "Flyouts" : "Notifications";
+
+    public static string Notices { get; } = Windows ? "Device flyouts" : "Device notifications";
+
+    public static string NoticesDescription { get; } = Windows
+        ? "Windows-style pop-ups above the taskbar. They never take focus, and clicks pass through them."
+        : "Shown by your desktop, in its own style. Click one to open OpenSSC.";
+
+    public static string TestNotice { get; } = Windows ? "Show a test flyout" : "Show a test notification";
 
     public static string QuitDescription { get; } = Windows
         ? "Closing the window keeps OpenSSC running in the notification area"

@@ -8,7 +8,7 @@ namespace OpenSSC.ViewModels;
 /// <summary>The app's own settings page.</summary>
 /// <param name="startup">Null in demo mode, which can't change whether OpenSSC starts with the system.</param>
 public sealed partial class SettingsViewModel(
-    AppSettings settings, Action<DeviceNotice> showFlyout, Func<Task> quit, StartupRegistration? startup = null) : ObservableObject
+    AppSettings settings, Action<DeviceNotice> showNotice, Func<Task> quit, StartupRegistration? startup = null) : ObservableObject
 {
     private readonly SynchronizationContext _ui = SynchronizationContext.Current ?? new SynchronizationContext();
     private bool? _refused;
@@ -66,9 +66,9 @@ public sealed partial class SettingsViewModel(
         "An independent interoperability project, not made by or affiliated with Sony. Sony, WH-1000X, WF-1000X, LinkBuds, ULT, DSEE, STAMINA and Speak-to-Chat " +
         "are trademarks of Sony Group Corporation.";
 
-    /// <summary>Cycles through the flyout styles so they can be checked without a device.</summary>
+    /// <summary>Cycles through the kinds of notices so they can be checked without a device.</summary>
     [RelayCommand]
-    private void TestFlyout()
+    private void TestNotice()
     {
         DeviceNotice[] samples =
         [
@@ -79,7 +79,7 @@ public sealed partial class SettingsViewModel(
             new(NoticeKind.LowBattery, Glyphs.Battery(18, false), Text: "Low battery", Value: "18%"),
             new(NoticeKind.Charging, Glyphs.Battery(40, true), Progress: 40, Value: "40%"),
         ];
-        showFlyout(samples[_testStep++ % samples.Length]);
+        showNotice(samples[_testStep++ % samples.Length]);
     }
 
     [RelayCommand]

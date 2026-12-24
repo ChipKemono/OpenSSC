@@ -19,15 +19,14 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
-        <!-- See-through on Windows only, which blurs what is behind the window. -->
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="OsdBackground" Color="{OnPlatform '#FF1F1F1F', Windows='#D21F1F1F'}" />
+          <SolidColorBrush x:Key="OsdBackground" Color="#D21F1F1F" />
           <SolidColorBrush x:Key="OsdBorder" Color="#33FFFFFF" />
           <SolidColorBrush x:Key="OsdForeground" Color="#FFFFFFFF" />
           <SolidColorBrush x:Key="OsdTrack" Color="#8BFFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="OsdBackground" Color="{OnPlatform '#FFF3F3F3', Windows='#D8F3F3F3'}" />
+          <SolidColorBrush x:Key="OsdBackground" Color="#D8F3F3F3" />
           <SolidColorBrush x:Key="OsdBorder" Color="#1F000000" />
           <SolidColorBrush x:Key="OsdForeground" Color="#E4000000" />
           <SolidColorBrush x:Key="OsdTrack" Color="#72000000" />

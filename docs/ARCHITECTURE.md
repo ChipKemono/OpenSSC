@@ -44,7 +44,7 @@ OpenSSC (app)            Avalonia views, view-models, app services
 | `ViewModels/` | Main window, device pages, battery, settings |
 | `ViewModels/Features/` | One view-model per card, grouped by tab, plus `FeatureCatalog` and the generic settings |
 | `Views/` and `Views/Features/` | One view per page and per card |
-| `Flyouts/` | The flyout window |
+| `Flyouts/` | The flyout window (Windows only) |
 
 ## Windows and Linux
 
@@ -52,6 +52,7 @@ A type that differs per system is split over files: `X.cs` has the shared part, 
 
 - **Texts** that name something of the system are in `PlatformText`.
 - **Icons** come from Segoe Fluent Icons on Windows and from FluentAvalonia's font elsewhere, which lacks some. `Glyphs.Pick` names a stand-in. Check a new icon on both.
+- **Notices** about devices go through `NoticeDisplay`: a flyout window on Windows, a desktop notification on Linux, where Wayland lets a program neither place a window nor keep it on top.
 - **RFCOMM on Linux** goes through BlueZ profiles: OpenSSC registers the service, calls `ConnectProfile`, and BlueZ hands over a socket. BlueZ keeps a copy, so `RfcommTransport` shuts the socket down instead of only closing it.
 - **Windows without Mica** need a solid background: anything transparent shows the desktop.
 - `tests/OpenSSC.App.Tests/BlueZ` runs the Linux code against `FakeBlueZ` on a private `dbus-daemon`. To run the app itself against another bus, set `DBUS_SYSTEM_BUS_ADDRESS`.

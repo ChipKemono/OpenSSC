@@ -17,6 +17,12 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
+  <!-- The flyout window. Linux shows notifications of the desktop instead; see NoticeDisplay. -->
+  <ItemGroup Condition="'$(AppPlatform)' == 'linux'">
+    <Compile Remove="Flyouts/**" />
+    <AvaloniaXaml Remove="Flyouts/**" />
+    <None Include="Flyouts/**" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />

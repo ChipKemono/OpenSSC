@@ -57,6 +57,9 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
     /// <summary>Raised on the UI thread for every device notice.</summary>
     public event Action<DeviceViewModel, DeviceNotice>? Notice;
 
+    /// <summary>True when no other device is connected, so it's clear which one a notice is about.</summary>
+    public bool IsOnlyConnected(DeviceViewModel device) => !Devices.Any(other => other != device && other.IsConnected);
+
     public async Task StartAsync()
     {
         if (_demo)
@@ -92,8 +95,7 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
     {
         if (Devices.Any(d => d.Id == endpoint.Id)) return;
         var device = new DeviceViewModel(endpoint, _services, _connection);
-        // With one device it's clear which one a flyout is about.
-        device.Notice += (d, n) => Notice?.Invoke(d, Devices.Any(other => other != d && other.IsConnected) ? n.Naming(d.Name) : n);
+        device.Notice += (d, n) => Notice?.Invoke(d, n);
         Devices.Add(device);
         device.Start();
         Log.Info($"Device list: added \"{endpoint.Name}\"");

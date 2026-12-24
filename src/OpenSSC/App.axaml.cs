@@ -6,7 +6,6 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using OpenSSC.Core.Diagnostics;
-using OpenSSC.Flyouts;
 using OpenSSC.Services;
 using OpenSSC.ViewModels;
 using OpenSSC.Views;
@@ -15,8 +14,8 @@ namespace OpenSSC;
 
 /// <summary>
 /// Composition root: creates the services and view-models, the notification-area icon and the
-/// flyout windows, and wires them together. OpenSSC keeps running in the notification area when
-/// its window is closed, so flyouts keep working.
+/// display for notices, and wires them together. OpenSSC keeps running in the notification area when
+/// its window is closed, so notices keep coming.
 /// </summary>
 public partial class App : Application
 {
@@ -25,13 +24,14 @@ public partial class App : Application
     private DeviceRegistry? _registry;
     private MainWindowViewModel? _mainViewModel;
     private readonly ReusableWindow<MainWindow> _mainWindow;
-    private readonly ReusableWindow<FlyoutWindow> _flyout = new(() => new FlyoutWindow());
+    private readonly NoticeDisplay _notices;
     private readonly ExitSequence _exit;
     private readonly List<PosixSignalRegistration> _signals = [];
 
     public App()
     {
         _mainWindow = new(CreateMainWindow);
+        _notices = new(() => Dispatcher.UIThread.Post(() => ShowMainWindow()));
         _exit = new(ReleaseDevicesAsync, ShutDown, endProcess: Environment.Exit);
     }
 
@@ -70,7 +70,7 @@ public partial class App : Application
         _registry = new DeviceRegistry(dialogs, Program.Options.Demo);
         _registry.Notice += (device, notice) => OnDeviceNotice(device, notice);
 
-        var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, _exit.RunAsync, startup);
+        var settingsViewModel = new SettingsViewModel(_settings, notice => _notices.Show(notice, "Test device", null, isOnly: true), _exit.RunAsync, startup);
         _mainViewModel = new MainWindowViewModel(_registry, settingsViewModel);
         _ = _registry.StartAsync();
     }
@@ -85,11 +85,9 @@ public partial class App : Application
             NoticeKind.ModeChanged => _settings.ModeFlyouts,
             _ => true,
         };
-        Log.Info($"[{device.Name}] notice {notice.Kind}: {notice.Text ?? notice.Value}{(wanted ? "" : " (flyout off)")}");
-        if (wanted) ShowFlyout(notice);
+        Log.Info($"[{device.Name}] notice {notice.Kind}: {notice.Text ?? notice.Value}{(wanted ? "" : " (turned off in settings)")}");
+        if (wanted) _notices.Show(notice, device.Name, device.Endpoint.Model?.Category, _registry!.IsOnlyConnected(device));
     }
-
-    private void ShowFlyout(DeviceNotice notice) => _flyout.Get().ShowNotice(notice);
 
     private static string AppName => Program.Options.Demo ? "OpenSSC (demo)" : "OpenSSC";
 
@@ -151,6 +149,7 @@ public partial class App : Application
 
     private void ShutDown(int exitCode)
     {
+        _notices.Dispose();
         TrayIcon.SetIcons(this, new TrayIcons());
         _desktop?.Shutdown(exitCode);
     }

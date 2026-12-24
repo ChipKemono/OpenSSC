@@ -7,7 +7,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using OpenSSC.Core.Catalog;
-using OpenSSC.Flyouts;
 using OpenSSC.ViewModels;
 using OpenSSC.Views;
 using OpenSSC.Views.Features;

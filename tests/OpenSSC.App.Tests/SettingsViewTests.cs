@@ -15,7 +15,7 @@ namespace OpenSSC.AppTests;
 public class SettingsViewTests
 {
     [Fact]
-    public async Task TestFlyoutButtonShowsAFlyout()
+    public async Task TestButtonShowsANotice()
     {
         await using var session = HeadlessUnitTestSession.StartNew(typeof(TestAppBuilder));
         int shown = await session.Dispatch(() =>
@@ -26,7 +26,7 @@ public class SettingsViewTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var button = view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Show a test flyout"));
+            var button = view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, PlatformText.TestNotice));
             var centre = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
             window.MouseDown(centre, MouseButton.Left);
             window.MouseUp(centre, MouseButton.Left);

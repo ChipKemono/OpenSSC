@@ -35,7 +35,7 @@ public class KeyboardTests
         demo.Main.OpenSettingsCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         var button = demo.Window.GetVisualDescendants().OfType<SettingsView>().Single().GetVisualDescendants().OfType<Button>()
-            .First(b => Equals(b.Content, "Show a test flyout"));
+            .First(b => Equals(b.Content, PlatformText.TestNotice));
         Assert.True(button.Focus());
 
         Press(demo.Window, Key.Escape, PhysicalKey.Escape);

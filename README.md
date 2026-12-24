@@ -11,7 +11,7 @@ Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look), using 
 - **Your devices, not a catalogue.** The left-hand list shows only the Sony devices paired with this PC's Bluetooth adapter. Pair one in the Bluetooth settings and it appears; unpair it and it goes.
 - **Every control the device reports.** When a device connects it lists the features it has. OpenSSC builds the page from that list, so each model gets the controls it actually supports, grouped in tabs: Sound, Noise control, Controls, Lights & party, Connections, Battery & power, and System.
 - **Older devices too.** Soundbars, speakers and audio systems that used Sony's Music Center (SongPal) app describe their own settings, and OpenSSC shows them. See [Music Center devices](#music-center-devices).
-- **Flyouts.** Small pop-ups at the bottom of the screen when a device connects or disconnects, when the battery runs low or starts charging, and when you change a mode with the device's own buttons. They never take focus.
+- **Flyouts.** Small pop-ups above the taskbar on Windows, and notifications of your desktop on Linux, when a device connects or disconnects, when the battery runs low or starts charging, and when you change a mode with the device's own buttons. They never take focus.
 - **Runs quietly.** Closing the window keeps OpenSSC in the notification area (the system tray on Linux; on a desktop without one it is minimised). **Settings › Start with Windows**, or **Start when you sign in** on Linux, starts it hidden.
 
 ### Controls
@@ -82,7 +82,7 @@ Each command works on its own system. To check on one system that the code still
 ### Linux
 
 - Tried with an HT-MT300, a WH-1000XM4 and a ULT FIELD 7 on Fedora with KDE Plasma.
-- On Wayland the desktop doesn't tell OpenSSC which screen you are working on unless the active window is an X11 one, so with several screens a flyout can appear on another one.
+- Your desktop decides where notifications appear and for how long. Only low-battery warnings stay in its list of past notifications.
 
 ## Diagnostics
 

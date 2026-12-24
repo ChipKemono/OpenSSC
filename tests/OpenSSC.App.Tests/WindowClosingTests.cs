@@ -2,9 +2,7 @@ using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
-using OpenSSC.Flyouts;
 using OpenSSC.Services;
-using OpenSSC.ViewModels;
 using OpenSSC.Views;
 
 namespace OpenSSC.AppTests;
@@ -16,8 +14,6 @@ namespace OpenSSC.AppTests;
 [Collection("Headless UI")]
 public class WindowClosingTests
 {
-    private static readonly DeviceNotice Notice = new(NoticeKind.LowBattery, Glyphs.Speaker, Text: "Low battery");
-
     [Fact]
     public async Task The_close_button_only_hides_the_window()
     {
@@ -63,24 +59,24 @@ public class WindowClosingTests
     }
 
     [Fact]
-    public async Task A_flyout_that_was_closed_can_be_shown_again()
+    public async Task A_window_that_was_closed_can_be_shown_again()
     {
         await using var session = HeadlessUnitTestSession.StartNew(typeof(TestAppBuilder));
         await session.Dispatch(() =>
         {
-            var flyout = new ReusableWindow<FlyoutWindow>(() => new FlyoutWindow());
-            var first = flyout.Get();
-            first.ShowNotice(Notice);
+            var window = new ReusableWindow<Window>(() => new Window());
+            var first = window.Get();
+            first.Show();
             Dispatcher.UIThread.RunJobs();
-            Assert.Same(first, flyout.Get());
+            Assert.Same(first, window.Get());
 
             Close(first, WindowCloseReason.OSShutdown);
-            flyout.Get().ShowNotice(Notice);
+            window.Get().Show();
             Dispatcher.UIThread.RunJobs();
 
-            Assert.NotSame(first, flyout.Get());
-            Assert.True(flyout.Get().IsVisible);
-            flyout.Get().Close();
+            Assert.NotSame(first, window.Get());
+            Assert.True(window.Get().IsVisible);
+            window.Get().Close();
         }, TestContext.Current.CancellationToken);
     }
 

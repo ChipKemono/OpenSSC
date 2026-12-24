@@ -9,15 +9,15 @@
     <StackPanel Margin="36,24,36,36" MaxWidth="1000" Spacing="4">
       <TextBlock Classes="PageTitle" Text="Settings" Margin="0,0,0,8" />
 
-      <TextBlock Classes="SectionHeader" Text="Flyouts" Margin="1,8,0,8" />
-      <c:FASettingsExpander Header="Device flyouts"
-                            Description="{x:Static s:PlatformText.FlyoutsDescription}"
+      <TextBlock Classes="SectionHeader" Text="{x:Static s:PlatformText.NoticesSection}" Margin="1,8,0,8" />
+      <c:FASettingsExpander Header="{x:Static s:PlatformText.Notices}"
+                            Description="{x:Static s:PlatformText.NoticesDescription}"
                             IsExpanded="True">
         <c:FASettingsExpander.IconSource>
           <c:FAFontIconSource Glyph="&#xE8BD;" FontFamily="{StaticResource IconFont}" />
         </c:FASettingsExpander.IconSource>
         <c:FASettingsExpander.Footer>
-          <Button Content="Show a test flyout" Command="{Binding TestFlyoutCommand}" />
+          <Button Content="{x:Static s:PlatformText.TestNotice}" Command="{Binding TestNoticeCommand}" />
         </c:FASettingsExpander.Footer>
         <c:FASettingsExpanderItem Content="Connected and disconnected" Description="Shows the device and its battery level when it connects">
           <c:FASettingsExpanderItem.Footer>
