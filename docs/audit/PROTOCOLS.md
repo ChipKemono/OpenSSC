@@ -1,6 +1,6 @@
 # Protocols as implemented
 
-Read from the code at commit `024e633`, not from what the README says. Bytes are hexadecimal. "Inferred" means the code itself says the layout was worked out from the protocol's patterns and not confirmed; the app marks those cards **Experimental**. "Spec" is the clean-room specification the code cites; it isn't in this repository, so references to it could not be followed by other contributors.
+Read from the code at commit `7c351e8`, not from what the README says. Bytes are hexadecimal. "Inferred" means the code itself says the layout was worked out from the protocol's patterns and not confirmed; the app marks those cards **Experimental**. "Spec" is the clean-room specification the code cites; it isn't in this repository, so references to it could not be followed by other contributors.
 
 The table of tests for each item is at the end, under [Test matrix](#test-matrix).
 

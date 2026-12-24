@@ -1,6 +1,6 @@
 # Architecture as audited
 
-What the code did when the audit started (commit `024e633`), read from the source. Where the refactor changed something, [REPORT.md](REPORT.md) says so. The guide for contributors is [../ARCHITECTURE.md](../ARCHITECTURE.md).
+What the code did when the audit started (commit `7c351e8`), read from the source. Where the refactor changed something, [REPORT.md](REPORT.md) says so. The guide for contributors is [../ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Projects
 

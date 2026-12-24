@@ -1,6 +1,6 @@
 # Audit report
 
-What the audit of OpenSSC found, what changed, and what still has to be tried. It covers the commits `afd1d08..HEAD` on branch `audit/refactor`.
+What the audit of OpenSSC found, what changed, and what still has to be tried. It covers the commits `b8d1a81..HEAD` on branch `audit/refactor`.
 
 **In short:** 118 findings, of which 96 are fixed and 12 partly fixed. None is left open; 6 are deferred, 3 need an answer about the protocol, and 1 was rejected. No message to a device was changed; OpenSSC only sends some of them less often, or asks once more where an answer was missing. **None of the changes has been tried with a real device**, and the last part of the work was done on Linux, where the app itself can't run. The [checklist](#checklist) says what to try before a release.
 
@@ -8,7 +8,7 @@ The details are in [FINDINGS.md](FINDINGS.md), the messages and their tests in [
 
 ## Before and after
 
-| | Before (`024e633`) | After |
+| | Before (`7c351e8`) | After |
 | --- | --- | --- |
 | Tests | 110 | 1,805 (1,148 core, 657 app) |
 | Lines covered | 70.8 % | 84.8 % |

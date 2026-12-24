@@ -23,9 +23,9 @@ Both need Windows, and the work moved to Linux before they could be done:
 
 Recommend only: Avalonia 12.2.2, xunit.v3 4.0.4.
 
-## Baseline (commit `024e633`)
+## Baseline (commit `7c351e8`)
 
-The repository had no commits. `3ab8af7` holds what was staged, `024e633` the later changes in the working tree.
+The repository had no commits. `4dce4ef` holds what was staged, `7c351e8` the later changes in the working tree.
 
 | Check | Result |
 | --- | --- |
