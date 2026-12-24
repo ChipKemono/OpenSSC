@@ -19,7 +19,7 @@ using OpenSSC.ViewModels.Features.MusicCentre;
 namespace OpenSSC.ViewModels;
 
 /// <summary>Services a device page needs from the app.</summary>
-public sealed record DeviceServices(AppSettings Settings, IDialogService Dialogs, Func<string?> LocalAdapterAddress);
+public sealed record DeviceServices(IDialogService Dialogs, Func<string?> LocalAdapterAddress);
 
 /// <summary>
 /// One paired device: its list entry, its page header, and the feature cards built from its
@@ -60,7 +60,6 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         Battery = new BatteryViewModel(RaiseNotice);
         _connection = new DeviceConnection(endpoint, options);
         _connection.StateChanged += OnConnectionStateChanged;
-        _connection.ChannelOpened += opened => NeedsQuietRadio = opened.Protocol != ControlProtocol.SoundConnect;
         _connection.SessionReady += session => (session switch
         {
             DeviceSession soundConnect => OnSessionReadyAsync(soundConnect),
@@ -89,26 +88,19 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
     /// <summary>The cards of the selected tab.</summary>
     public IEnumerable<FeatureViewModel> CurrentFeatures => SelectedSection?.Features ?? Enumerable.Empty<FeatureViewModel>();
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ModelText))] private string _name;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CurrentFeatures))] private FeatureSectionViewModel? _selectedSection;
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(ModelText))] private string _name;
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(CurrentFeatures))] private FeatureSectionViewModel? _selectedSection;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsConnected), nameof(IsConnecting), nameof(IsDisconnected), nameof(IsFailed), nameof(StatusText))]
     private ConnectionState _state;
 
     [ObservableProperty] private string? _errorMessage;
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ModelText))] private string? _reportedModel;
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(ModelText))] private string? _reportedModel;
     [ObservableProperty] private string? _firmwareVersion;
     [ObservableProperty] private string? _codec;
     [ObservableProperty] private string? _upscalingText;
     [ObservableProperty] private bool _isLoadingFeatures;
-
-    /// <summary>
-    /// True from when a Music Centre device's channel opens until the device disconnects. An HT-MT300
-    /// lost its Bluetooth link within a minute when the PC was also scanning for Fast Pair adverts, so
-    /// scanning pauses meanwhile, also between attempts to reconnect.
-    /// </summary>
-    [ObservableProperty] private bool _needsQuietRadio;
 
     public bool IsConnected => State == ConnectionState.Connected;
     public bool IsConnecting => State == ConnectionState.Connecting;
@@ -145,7 +137,6 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         // Clear the cards before announcing the new state, so nothing shows stale controls.
         if (state != ConnectionState.Connected) TearDownFeatures();
         bool hasGone = state == ConnectionState.Disconnected && !Endpoint.IsConnected;
-        if (hasGone) NeedsQuietRadio = false;
         ErrorMessage = _connection.ErrorMessage;
         State = state;
         if (hasGone && _isAnnounced)
@@ -168,7 +159,7 @@ public sealed partial class DeviceViewModel : ObservableObject, IAsyncDisposable
         var context = new FeatureContext(session, session.Identity, Endpoint.Model, Name, _services.Dialogs, RaiseNotice,
             _services.LocalAdapterAddress(), _time, ct);
         var details = new DeviceDetails(session.ProtocolInfo, _connection.Transport?.Description ?? TransportKind.Rfcomm.ToString(), Endpoint.Address);
-        foreach (var feature in FeatureCatalog.Create(context, _services.Settings, details)) AddFeature(feature);
+        foreach (var feature in FeatureCatalog.Create(context, details)) AddFeature(feature);
         RefreshSections();
         if (earlyQuestion is not null) OnMessage(earlyQuestion);
 

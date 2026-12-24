@@ -29,7 +29,7 @@ internal sealed class CardBench
         Channel = new RecordingChannel((ProtocolGeneration)generation, Declare(capabilities), Clock);
         Context = new FeatureContext(Channel, new DeviceIdentity(null, null, series, null), ModelCatalog.Match(name), name,
             Dialogs, Notices.Add, "3C:22:FB:7E:42:10", Clock);
-        Cards = FeatureCatalog.Create(Context, new AppSettings(), new DeviceDetails(null, null, null));
+        Cards = FeatureCatalog.Create(Context, new DeviceDetails(null, null, null));
     }
 
     public ManualClock Clock { get; } = new();

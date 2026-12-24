@@ -37,7 +37,7 @@ public static class FeatureCatalog
     private const ControlTable T1 = ControlTable.Table1;
     private const ControlTable T2 = ControlTable.Table2;
 
-    public static List<FeatureViewModel> Create(FeatureContext c, AppSettings settings, DeviceDetails details)
+    public static List<FeatureViewModel> Create(FeatureContext c, DeviceDetails details)
     {
         var features = new List<FeatureViewModel>();
         void Add(bool applies, Func<FeatureViewModel> create)
@@ -78,7 +78,6 @@ public static class FeatureCatalog
         features.AddRange(CreateDefinedSettings(c));
 
         // Cards that close their tab
-        features.Add(new FastPairCardViewModel(c, settings));
         Add(UsbPortViewModel.AppliesTo(c), () => new UsbPortViewModel(c));
         Add(PowerActionsViewModel.AppliesTo(c), () => new PowerActionsViewModel(c));
         features.Add(new DeviceInfoViewModel(c, details));

@@ -31,7 +31,7 @@ internal static class HeadlessUi
     /// <summary>The main window with every simulated device, once all of them have shown their cards.</summary>
     public static async Task<DemoWindow> ShowDemoAsync(double width = 1280, double height = 1500)
     {
-        var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true);
+        var registry = new DeviceRegistry(new FakeDialogs(), demo: true);
         await registry.StartAsync();
         var main = new MainWindowViewModel(registry, new SettingsViewModel(new AppSettings(), _ => { }, () => Task.CompletedTask));
         ForgetWindows();

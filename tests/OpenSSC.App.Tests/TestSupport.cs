@@ -46,7 +46,7 @@ internal static class TestSupport
     /// <summary>A device view-model on a simulated device, started and waited until its cards are ready.</summary>
     public static async Task<DeviceViewModel> ConnectAsync(SimulatedEndpoint endpoint, IDialogService? dialogs = null)
     {
-        var device = new DeviceViewModel(endpoint, new DeviceServices(new AppSettings(), dialogs ?? new FakeDialogs(), () => "3C:22:FB:7E:42:10"), FastConnection);
+        var device = new DeviceViewModel(endpoint, new DeviceServices(dialogs ?? new FakeDialogs(), () => "3C:22:FB:7E:42:10"), FastConnection);
         device.Start();
         await WaitUntil(() => device.IsConnected && !device.IsLoadingFeatures && device.Sections.Count > 0);
         await Task.Delay(150); // let the last replies arrive

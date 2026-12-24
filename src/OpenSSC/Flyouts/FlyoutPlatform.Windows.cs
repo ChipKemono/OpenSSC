@@ -25,21 +25,10 @@ internal static class FlyoutPlatform
         return true;
     }
 
-    /// <summary>Neither a click nor another window closing activates it. As a taskbar window it's still in Alt+Tab.</summary>
-    public static void MakeUnfocused(Window window)
-    {
-        if (Handle(window) is not { } hwnd) return;
-        Win32.AddExStyle(hwnd, Win32.WS_EX_NOACTIVATE);
-        Win32.SetCorners(hwnd, round: true);
-        Win32.SetBorderColor(hwnd, Win32.DWMWA_COLOR_NONE);
-    }
-
     public static void Raise(Window window)
     {
         if (Handle(window) is { } hwnd) Win32.BringToTopmost(hwnd);
     }
-
-    public static bool IsInForeground(Window window) => Handle(window) is { } hwnd && Win32.GetForegroundWindow() == hwnd;
 
     /// <summary>The centre of the window the user is working in, in physical pixels; null when there is none.</summary>
     public static PixelPoint? ForegroundWindowCentre(Window except) =>

@@ -35,17 +35,4 @@ public class HighContrastTests
         flyout.Close();
         return Task.CompletedTask;
     });
-
-    [Fact]
-    public Task TheFastPairPopupUsesTheContrastColours() => HeadlessUi.RunAsync(() =>
-    {
-        Application.Current!.RequestedThemeVariant = FluentAvaloniaTheme.HighContrastTheme;
-        var popup = new NearbyDevicePopup();
-        popup.Show();
-        Dispatcher.UIThread.RunJobs();
-        var surface = Named<Border>(popup, "Surface");
-        Assert.Equal((Theme("SystemColorWindowColor"), Theme("SystemColorWindowTextColor")), (Of(surface.Background), Of(surface.BorderBrush)));
-        popup.Close();
-        return Task.CompletedTask;
-    });
 }

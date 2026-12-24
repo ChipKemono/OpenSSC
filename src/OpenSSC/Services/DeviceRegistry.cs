@@ -34,11 +34,11 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
     private readonly BluetoothAdapterMonitor _adapter = new();
 
     /// <param name="connection">Time limits and delays for tests; the app's own when null.</param>
-    public DeviceRegistry(AppSettings settings, IDialogService dialogs, bool demo, DeviceConnectionOptions? connection = null)
+    public DeviceRegistry(IDialogService dialogs, bool demo, DeviceConnectionOptions? connection = null)
     {
         _demo = demo;
         _connection = connection;
-        _services = new DeviceServices(settings, dialogs, () => demo ? SimulatedProfiles.DemoPcAddress : _adapter.AdapterAddress);
+        _services = new DeviceServices(dialogs, () => demo ? SimulatedProfiles.DemoPcAddress : _adapter.AdapterAddress);
     }
 
     public ObservableCollection<DeviceViewModel> Devices { get; } = new();
@@ -56,11 +56,6 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
 
     /// <summary>Raised on the UI thread for every device notice.</summary>
     public event Action<DeviceViewModel, DeviceNotice>? Notice;
-
-    /// <summary>True while a connected device needs Bluetooth scanning to pause.</summary>
-    [ObservableProperty] private bool _needsQuietRadio;
-
-    private void UpdateQuietRadio() => NeedsQuietRadio = Devices.Any(d => d.NeedsQuietRadio);
 
     public async Task StartAsync()
     {
@@ -99,10 +94,6 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
         var device = new DeviceViewModel(endpoint, _services, _connection);
         // With one device it's clear which one a flyout is about.
         device.Notice += (d, n) => Notice?.Invoke(d, Devices.Any(other => other != d && other.IsConnected) ? n.Naming(d.Name) : n);
-        device.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(DeviceViewModel.NeedsQuietRadio)) UpdateQuietRadio();
-        };
         Devices.Add(device);
         device.Start();
         Log.Info($"Device list: added \"{endpoint.Name}\"");
@@ -112,7 +103,6 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
     {
         if (Devices.FirstOrDefault(d => d.Id == id) is not { } device) return;
         Devices.Remove(device);
-        UpdateQuietRadio();
         await device.DisposeAsync();
         Log.Info($"Device list: removed \"{device.Name}\" (unpaired)");
     }

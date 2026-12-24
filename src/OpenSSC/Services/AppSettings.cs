@@ -27,23 +27,10 @@ public sealed partial class AppSettings : ObservableObject
     [ObservableProperty] private bool _connectionFlyouts = true;
     [ObservableProperty] private bool _modeFlyouts = true;
     [ObservableProperty] private bool _batteryFlyouts = true;
-    [ObservableProperty] private bool _fastPairPopups = true;
     [ObservableProperty] private bool _logProtocolTraffic = true;
 
     /// <summary>Where the main window was; null until it has been closed once.</summary>
     [ObservableProperty] private WindowPlacement? _window;
-
-    /// <summary>
-    /// Fast Pair model IDs seen before a successful pairing, mapped to the model that was paired.
-    /// Lets later pop-ups name the device straight away. Learned locally; never sent anywhere.
-    /// </summary>
-    public Dictionary<string, string> FastPairModels { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
-
-    public void RememberFastPairModel(string modelId, string model)
-    {
-        FastPairModels[modelId] = model;
-        Save();
-    }
 
     public static AppSettings Load(string? path = null)
     {
@@ -56,10 +43,8 @@ public sealed partial class AppSettings : ObservableObject
                 settings.ConnectionFlyouts = data.ConnectionFlyouts ?? settings.ConnectionFlyouts;
                 settings.ModeFlyouts = data.ModeFlyouts ?? settings.ModeFlyouts;
                 settings.BatteryFlyouts = data.BatteryFlyouts ?? settings.BatteryFlyouts;
-                settings.FastPairPopups = data.FastPairPopups ?? settings.FastPairPopups;
                 settings.LogProtocolTraffic = data.LogProtocolTraffic ?? settings.LogProtocolTraffic;
                 settings.Window = data.Window;
-                settings.FastPairModels = new(data.FastPairModels ?? [], StringComparer.OrdinalIgnoreCase);
             }
         }
         catch (Exception ex)
@@ -94,7 +79,7 @@ public sealed partial class AppSettings : ObservableObject
             _unreadable = false;
 
             // Written next to the old file and then swapped, so a crash or power cut never leaves half a file.
-            var data = new Data(ConnectionFlyouts, ModeFlyouts, BatteryFlyouts, FastPairPopups, LogProtocolTraffic, FastPairModels, Window);
+            var data = new Data(ConnectionFlyouts, ModeFlyouts, BatteryFlyouts, LogProtocolTraffic, Window);
             string temporary = _path + ".tmp";
             using (var file = File.Create(temporary))
             {
@@ -114,8 +99,6 @@ public sealed partial class AppSettings : ObservableObject
         bool? ConnectionFlyouts,
         bool? ModeFlyouts,
         bool? BatteryFlyouts,
-        bool? FastPairPopups,
         bool? LogProtocolTraffic,
-        Dictionary<string, string>? FastPairModels,
         WindowPlacement? Window);
 }

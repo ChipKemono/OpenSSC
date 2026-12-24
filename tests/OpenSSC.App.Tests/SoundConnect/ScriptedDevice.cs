@@ -52,7 +52,7 @@ internal sealed class ScriptedDevice(int generation, string capabilities1, strin
     /// <summary>Opens the page and reads past the handshake, up to the first query of a feature.</summary>
     public async Task<DeviceViewModel> ConnectAsync()
     {
-        var page = new DeviceViewModel(this, new DeviceServices(new AppSettings(), Dialogs, () => null), new DeviceConnectionOptions
+        var page = new DeviceViewModel(this, new DeviceServices(Dialogs, () => null), new DeviceConnectionOptions
         {
             OpenAttemptDelays = [TimeSpan.Zero],
             Session = new SessionOptions { Time = Clock, SettleDelay = TimeSpan.Zero },

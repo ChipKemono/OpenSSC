@@ -107,17 +107,18 @@ Nothing here has been done yet. Close Sound Connect and Music Center on your pho
 - [ ] It connects, also right after it was turned on.
 - [ ] Volume, mute, source and one sound setting work from OpenSSC, and changes on the remote control show up.
 - [ ] Switch from Bluetooth to TV and back. If the device goes, OpenSSC notices within about ten seconds, and finds it again afterwards.
-- [ ] Leave it connected for ten minutes with the Fast Pair pop-ups turned on. The link stays up.
+- [ ] Leave it connected for ten minutes. The link stays up.
 
 ### Never tried on a device
 
 - [ ] Anything that speaks MC1.
 - [ ] A device without a Bluetooth Classic settings service, which uses Bluetooth LE.
 - [ ] Two paired devices with the same name.
-- [ ] Fast Pair: put a device in pairing mode, compare the number if one is shown, and connect. Then once more, pressing Escape during the pairing.
 - [ ] Cards marked "Experimental".
 
 If something fails, the log is in `%LocalAppData%\OpenSSC\logs`.
+
+Google Fast Pair was removed after the audit: it never worked on a real device. The findings about it no longer apply.
 
 ## Left for you to decide
 

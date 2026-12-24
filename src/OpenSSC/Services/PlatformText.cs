@@ -32,12 +32,5 @@ public static class PlatformText
         ? "Windows didn't let OpenSSC see the paired Bluetooth devices. Restarting OpenSSC may help; the log has the details."
         : "OpenSSC couldn't connect to the system's Bluetooth service. Restarting OpenSSC may help; the log has the details.";
 
-    public static string FastPairDescription { get; } = "When a supported Sony device is in pairing mode near this PC, offer to connect it. " +
-        (Windows ? "Pauses while an older Music Center device is connected" : "Pauses while a Bluetooth audio device is connected, because searching can make its sound stutter");
-
-    public static string PairedDevice { get; } = Windows
-        ? "Paired. Windows connects it in a moment, and it appears in OpenSSC."
-        : "Paired. It connects in a moment, and appears in OpenSSC.";
-
     public static string BluetoothSettings { get; } = Windows ? "Windows Bluetooth settings" : "Bluetooth settings";
 }

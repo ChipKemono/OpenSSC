@@ -5,7 +5,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
-using OpenSSC.Bluetooth.FastPair;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Flyouts;
 using OpenSSC.Services;
@@ -24,11 +23,9 @@ public partial class App : Application
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private AppSettings _settings = new();
     private DeviceRegistry? _registry;
-    private FastPairService? _fastPair;
     private MainWindowViewModel? _mainViewModel;
     private readonly ReusableWindow<MainWindow> _mainWindow;
     private readonly ReusableWindow<FlyoutWindow> _flyout = new(() => new FlyoutWindow());
-    private readonly ReusableWindow<NearbyDevicePopup> _nearby = new(() => new NearbyDevicePopup());
     private readonly ExitSequence _exit;
     private readonly List<PosixSignalRegistration> _signals = [];
 
@@ -70,23 +67,8 @@ public partial class App : Application
         };
 
         var dialogs = new DialogService(ShowMainWindow);
-        _registry = new DeviceRegistry(_settings, dialogs, Program.Options.Demo);
+        _registry = new DeviceRegistry(dialogs, Program.Options.Demo);
         _registry.Notice += (device, notice) => OnDeviceNotice(device, notice);
-
-        if (!Program.Options.Demo)
-        {
-            _fastPair = new FastPairService(_settings, NearbyDevices.Create());
-            _fastPair.DeviceOffered += device =>
-            {
-                if (!_exit.HasStarted) _nearby.Get().Offer(device);
-            };
-            _fastPair.Apply();
-            _registry.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(DeviceRegistry.NeedsQuietRadio)) _fastPair.SetPaused(_registry.NeedsQuietRadio);
-                else if (e.PropertyName == nameof(DeviceRegistry.HasBluetoothProblem) && !_registry.HasBluetoothProblem) _fastPair.Apply();
-            };
-        }
 
         var settingsViewModel = new SettingsViewModel(_settings, ShowFlyout, _exit.RunAsync, startup);
         _mainViewModel = new MainWindowViewModel(_registry, settingsViewModel);
@@ -164,7 +146,6 @@ public partial class App : Application
 
     private async Task ReleaseDevicesAsync()
     {
-        _fastPair?.Dispose();
         if (_registry is not null) await _registry.DisposeAsync();
     }
 

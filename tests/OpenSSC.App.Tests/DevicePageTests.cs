@@ -56,7 +56,7 @@ public class DevicePageTests
     public Task ConnectedAndDisconnectedAreSaidOnce_HoweverOftenTheChannelDrops() => SingleThreadContext.RunAsync(async () =>
     {
         var endpoint = Headphones();
-        var device = new DeviceViewModel(endpoint, new DeviceServices(new AppSettings(), new FakeDialogs(), () => null), FastConnection);
+        var device = new DeviceViewModel(endpoint, new DeviceServices(new FakeDialogs(), () => null), FastConnection);
         var notices = new List<NoticeKind>();
         device.Notice += (_, notice) => notices.Add(notice.Kind);
         device.Start();
@@ -96,30 +96,6 @@ public class DevicePageTests
     });
 
     [Fact]
-    public Task ScanningStaysPausedWhileAMusicCentreDeviceReconnects() => SingleThreadContext.RunAsync(async () =>
-    {
-        var endpoint = new SimulatedEndpoint("HT-MT300", SimulatedMusicCentre.TandemSoundbar());
-        var states = new List<(bool Quiet, bool Connected)>();
-        var device = new DeviceViewModel(endpoint, new DeviceServices(new AppSettings(), new FakeDialogs(), () => null), FastConnection);
-        device.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(device.NeedsQuietRadio) or nameof(device.State)) states.Add((device.NeedsQuietRadio, device.IsConnected));
-        };
-        device.Start();
-        await WaitUntil(() => device.IsConnected);
-        Assert.Contains((true, false), states); // already during the set-up
-
-        endpoint.Device.CloseChannel();
-        await WaitUntil(() => device.IsFailed);
-        Assert.True(device.NeedsQuietRadio);
-
-        endpoint.SetConnected(false);
-        await WaitUntil(() => device.IsDisconnected);
-        Assert.False(device.NeedsQuietRadio);
-        await device.DisposeAsync();
-    });
-
-    [Fact]
     public Task LosingTheDeviceWhileItsCardsLoad_IsNotAnError() => SingleThreadContext.RunAsync(async () =>
     {
         const string name = "Loading test";
@@ -135,7 +111,7 @@ public class DevicePageTests
                 if (message.Payload[0] is not (0x00 or 0x04 or 0x06) && ++queries == 3) endpoint.SetConnected(false);
                 return false;
             });
-            var page = new DeviceViewModel(endpoint, new DeviceServices(new AppSettings(), new FakeDialogs(), () => null), FastConnection);
+            var page = new DeviceViewModel(endpoint, new DeviceServices(new FakeDialogs(), () => null), FastConnection);
             page.Start();
             await WaitUntil(() => queries >= 3 && page.IsDisconnected);
             await Task.Delay(100);
@@ -218,7 +194,7 @@ public class DevicePageTests
     [Fact]
     public Task ADeviceThatHangsWhileExiting_DoesNotKeepTheOthers() => SingleThreadContext.RunAsync(async () =>
     {
-        var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true, FastConnection);
+        var registry = new DeviceRegistry(new FakeDialogs(), demo: true, FastConnection);
         registry.Add(new HangingEndpoint(Headphones()));
         registry.Add(Headphones("WH-1000XM6"));
         var devices = registry.Devices.ToList();
@@ -232,7 +208,7 @@ public class DevicePageTests
     [Fact]
     public Task FlyoutsNameTheDeviceWhenAnotherIsConnected() => SingleThreadContext.RunAsync(async () =>
     {
-        var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true, FastConnection);
+        var registry = new DeviceRegistry(new FakeDialogs(), demo: true, FastConnection);
         var notices = new List<(DeviceViewModel Device, DeviceNotice Notice)>();
         registry.Notice += (device, notice) => notices.Add((device, notice));
         SimulatedEndpoint first = Headphones(), second = Headphones("WH-1000XM6");

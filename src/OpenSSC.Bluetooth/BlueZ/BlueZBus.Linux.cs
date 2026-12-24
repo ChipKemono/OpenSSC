@@ -277,14 +277,6 @@ internal sealed class BlueZBus : IDisposable
         MessageValueReader<T> reader, CancellationToken ct = default) =>
         _connection.CallMethodAsync(CreateCall(path, name, member, signature, arguments), reader).WaitAsync(ct);
 
-    public Task SetAsync(string path, string name, string property, VariantValue value, CancellationToken ct = default) =>
-        CallAsync(path, PropertiesInterface, "Set", "ssv", (ref MessageWriter writer) =>
-        {
-            writer.WriteString(name);
-            writer.WriteString(property);
-            writer.WriteVariant(value);
-        }, ct);
-
     private MessageBuffer CreateCall(string path, string name, string member, string? signature = null, WriteArguments? arguments = null)
     {
         var writer = _connection.GetMessageWriter();

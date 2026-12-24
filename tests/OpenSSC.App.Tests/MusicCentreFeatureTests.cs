@@ -108,20 +108,6 @@ public class MusicCentreFeatureTests
         Assert.Equal(18, Row(device, "Volume", "Volume").Number);
     });
 
-    [Fact]
-    public Task QuietRadio_IsNeededOnlyWhileAMusicCentreDeviceIsConnected() => SingleThreadContext.RunAsync(async () =>
-    {
-        var endpoint = new SimulatedEndpoint("HT-MT300", SimulatedMusicCentre.TandemSoundbar());
-        await using var soundbar = await ConnectAsync(endpoint);
-        Assert.True(soundbar.NeedsQuietRadio);
-        endpoint.SetConnected(false);
-        await WaitUntil(() => !soundbar.IsConnected);
-        Assert.False(soundbar.NeedsQuietRadio);
-
-        await using var headphones = await ConnectAsync((SimulatedEndpoint)SimulatedProfiles.DemoEndpoints()[0]);
-        Assert.False(headphones.NeedsQuietRadio);
-    });
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -82,17 +82,8 @@ internal sealed class FakeBlueZ : IPathMethodHandler, IAsyncDisposable
     /// <summary>The D-Bus error for the next ConnectProfile, instead of an answer.</summary>
     public (string Name, string Message)? ConnectError { get; set; }
 
-    /// <summary>What happens on a call to Pair, with the agent to ask. Returns an error name or null.</summary>
-    public Func<string, Task<string?>>? Pairing { get; set; }
-
-    /// <summary>Called when a search starts, with its transport.</summary>
-    public Action<string>? SearchStarted { get; set; }
-
     public Dictionary<string, Action<byte[]>> CharacteristicWrites { get; } = [];
     public Dictionary<string, byte[]> CharacteristicValues { get; } = [];
-
-    private (string Owner, string Path)? _agent;
-    private string _searchTransport = "auto";
 
     public string Path => "/";
     public bool HandlesChildPaths => true;
@@ -106,8 +97,13 @@ internal sealed class FakeBlueZ : IPathMethodHandler, IAsyncDisposable
     {
         var values = new Dictionary<string, VariantValue>
         {
-            ["Address"] = address, ["AddressType"] = classic ? "public" : "random", ["Adapter"] = new ObjectPath(Adapter),
-            ["Paired"] = paired, ["Connected"] = connected, ["ServicesResolved"] = connected, ["UUIDs"] = VariantValue.Array(services ?? []),
+            ["Address"] = address,
+            ["AddressType"] = classic ? "public" : "random",
+            ["Adapter"] = new ObjectPath(Adapter),
+            ["Paired"] = paired,
+            ["Connected"] = connected,
+            ["ServicesResolved"] = connected,
+            ["UUIDs"] = VariantValue.Array(services ?? []),
         };
         if (name is not null) values["Name"] = values["Alias"] = name;
         if (classic) values["Class"] = 0x240404u;
@@ -155,11 +151,6 @@ internal sealed class FakeBlueZ : IPathMethodHandler, IAsyncDisposable
         _connection.TrySendMessage(writer.CreateMessage());
     }
 
-    public VariantValue Get(string path, string key, string name = DeviceInterface)
-    {
-        lock (_gate) return _objects[path][name].GetValueOrDefault(key);
-    }
-
     public bool WasCalled(string call)
     {
         lock (_gate) return Calls.Contains(call);
@@ -176,64 +167,33 @@ internal sealed class FakeBlueZ : IPathMethodHandler, IAsyncDisposable
                 ReplyObjects(context);
                 return;
             case "RegisterProfile":
-            {
-                var reader = context.Request.GetBodyReader();
-                string profile = reader.ReadObjectPathAsString(), service = reader.ReadString();
-                var options = reader.ReadDictionaryOfStringToVariantValue();
-                Note($"{member} {service}");
-                bool taken;
-                lock (_gate) taken = !Profiles.TryAdd(service, (sender, profile, options));
-                if (taken) context.ReplyError("org.bluez.Error.NotPermitted", "UUID already registered");
-                else Done(context);
-                return;
-            }
+                {
+                    var reader = context.Request.GetBodyReader();
+                    string profile = reader.ReadObjectPathAsString(), service = reader.ReadString();
+                    var options = reader.ReadDictionaryOfStringToVariantValue();
+                    Note($"{member} {service}");
+                    bool taken;
+                    lock (_gate) taken = !Profiles.TryAdd(service, (sender, profile, options));
+                    if (taken) context.ReplyError("org.bluez.Error.NotPermitted", "UUID already registered");
+                    else Done(context);
+                    return;
+                }
             case "UnregisterProfile":
-            {
-                string profile = context.Request.GetBodyReader().ReadObjectPathAsString();
-                lock (_gate)
-                    foreach (var key in Profiles.Where(p => p.Value.Path == profile).Select(p => p.Key).ToList()) Profiles.Remove(key);
-                Note($"{member} {profile}");
-                Done(context);
-                return;
-            }
+                {
+                    string profile = context.Request.GetBodyReader().ReadObjectPathAsString();
+                    lock (_gate)
+                        foreach (var key in Profiles.Where(p => p.Value.Path == profile).Select(p => p.Key).ToList()) Profiles.Remove(key);
+                    Note($"{member} {profile}");
+                    Done(context);
+                    return;
+                }
             case "ConnectProfile":
-            {
-                string service = context.Request.GetBodyReader().ReadString();
-                Note($"{member} {service}");
-                Later(context, () => ConnectProfileAsync(path, service));
-                return;
-            }
-            case "RegisterAgent":
-                _agent = (sender, context.Request.GetBodyReader().ReadObjectPathAsString());
-                Done(context);
-                return;
-            case "UnregisterAgent":
-                _agent = null;
-                Done(context);
-                return;
-            case "Pair":
-                Note(member);
-                Later(context, async () => Pairing is null ? null : await Pairing(path) is { } error ? (error, "failed") : null);
-                return;
-            case "Set":
-            {
-                var reader = context.Request.GetBodyReader();
-                string name = reader.ReadString(), key = reader.ReadString();
-                var value = reader.ReadVariantValue();
-                Note($"Set {key} {value}");
-                Done(context);
-                Set(path, key, value, name);
-                return;
-            }
-            case "SetDiscoveryFilter":
-                _searchTransport = context.Request.GetBodyReader().ReadDictionaryOfStringToVariantValue()["Transport"].GetString();
-                Done(context);
-                return;
-            case "StartDiscovery":
-                Note($"{member} {_searchTransport}");
-                Done(context);
-                SearchStarted?.Invoke(_searchTransport);
-                return;
+                {
+                    string service = context.Request.GetBodyReader().ReadString();
+                    Note($"{member} {service}");
+                    Later(context, () => ConnectProfileAsync(path, service));
+                    return;
+                }
             case "WriteValue":
                 var data = context.Request.GetBodyReader().ReadArrayOfByte();
                 Done(context);
@@ -246,7 +206,7 @@ internal sealed class FakeBlueZ : IPathMethodHandler, IAsyncDisposable
                     context.Reply(writer.CreateMessage());
                 }
                 return;
-            case "StopDiscovery" or "Connect" or "StartNotify" or "StopNotify":
+            case "StartNotify" or "StopNotify":
                 Note($"{member} {path[(path.LastIndexOf('/') + 1)..]}");
                 Done(context);
                 return;
@@ -334,29 +294,6 @@ internal sealed class FakeBlueZ : IPathMethodHandler, IAsyncDisposable
             writer.WriteObjectPath(device);
             writer.WriteHandle(new SafeFileHandle(theirs.Handle, ownsHandle: false));
             writer.WriteDictionary(new Dictionary<string, VariantValue>());
-            return writer.CreateMessage();
-        }
-    }
-
-    /// <summary>Asks the agent whether the number is the same on both devices.</summary>
-    public async Task<bool> AskAgentAsync(string device, uint number)
-    {
-        try
-        {
-            await _connection.CallMethodAsync(CreateMessage());
-            return true;
-        }
-        catch (DBusErrorReplyException)
-        {
-            return false;
-        }
-
-        MessageBuffer CreateMessage()
-        {
-            using var writer = _connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(_agent!.Value.Owner, _agent.Value.Path, "org.bluez.Agent1", "RequestConfirmation", "ou");
-            writer.WriteObjectPath(device);
-            writer.WriteUInt32(number);
             return writer.CreateMessage();
         }
     }

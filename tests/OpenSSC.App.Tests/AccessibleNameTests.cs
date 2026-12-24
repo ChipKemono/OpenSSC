@@ -6,7 +6,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
-using OpenSSC.Bluetooth.FastPair;
 using OpenSSC.Core.Catalog;
 using OpenSSC.Flyouts;
 using OpenSSC.ViewModels;
@@ -35,13 +34,6 @@ public class AccessibleNameTests
         }
 
         Check(HeadlessUi.Show(new EmptyStateView()), "Empty page", problems);
-
-        var offer = new NearbyDeviceViewModel(new NearbyDevice("id1", "WH-1000XM5", ModelCatalog.Match("WH-1000XM5"), "0A1B2C"), new NoPairing(), _ => { });
-        var popup = new NearbyDevicePopup();
-        popup.Offer(offer);
-        Dispatcher.UIThread.RunJobs();
-        Check(popup, "Fast Pair pop-up", problems);
-        popup.Close();
 
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     });
@@ -85,14 +77,4 @@ public class AccessibleNameTests
         return control.IsEffectivelyVisible || (control.TemplatedParent is null && control.FindAncestorOfType<DeviceControlEditorView>() is null);
     }
 
-    private sealed class NoPairing : INearbyDevices
-    {
-        public event Action<FastPairAdvertisement>? DiscoverableDeviceSeen { add { } remove { } }
-        public void StartScanning() { }
-        public void StopScanning() { }
-        public void Dispose() { }
-        public Task<NearbyDevice?> FindAsync(FastPairAdvertisement advert, string? knownModelName, TimeSpan timeout, CancellationToken cancellationToken) =>
-            Task.FromResult<NearbyDevice?>(null);
-        public Task<PairingResult> PairAsync(string deviceId, Func<string, Task<bool>> confirmPin) => Task.FromResult(new PairingResult(false));
-    }
 }

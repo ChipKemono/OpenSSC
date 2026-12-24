@@ -7,7 +7,7 @@ This guide explains how OpenSSC is put together and how to add a control. Code c
 ```
 OpenSSC (app)            Avalonia views, view-models, app services
    │
-   ├── OpenSSC.Bluetooth  Bluetooth on Windows and Linux: transports, paired devices, Fast Pair
+   ├── OpenSSC.Bluetooth  Bluetooth on Windows and Linux: transports, paired devices
    │       │
    └───────┴── OpenSSC.Core   The protocol and everything that doesn't need the system
 ```
@@ -34,18 +34,17 @@ OpenSSC (app)            Avalonia views, view-models, app services
 | --- | --- |
 | `Transports/` | `RfcommTransport` (Bluetooth Classic), `GattTransport` (Bluetooth LE, spec §6.2) and `MusicCentreListener` (channels opened by the device) |
 | `Discovery/` | `PairedDeviceWatcher` (paired Sony devices only, Classic and LE merged), `PairedSonyDevice`, `BluetoothAdapterMonitor` |
-| `FastPair/` | Fast Pair advert scanning, finding the advertised device, and pairing |
 | `BlueZ/` | Linux only: the D-Bus connection to BlueZ, a mirror of its objects, and the profiles that open RFCOMM channels |
 
 **OpenSSC** (the app)
 
 | Folder | What's in it |
 | --- | --- |
-| `Services/` | Settings, logging, the device registry, Fast Pair coordination, dialogs |
-| `ViewModels/` | Main window, device pages, battery, settings, the Fast Pair pop-up |
+| `Services/` | Settings, logging, the device registry, dialogs |
+| `ViewModels/` | Main window, device pages, battery, settings |
 | `ViewModels/Features/` | One view-model per card, grouped by tab, plus `FeatureCatalog` and the generic settings |
 | `Views/` and `Views/Features/` | One view per page and per card |
-| `Flyouts/` | The flyout and the Fast Pair pop-up windows |
+| `Flyouts/` | The flyout window |
 
 ## Windows and Linux
 

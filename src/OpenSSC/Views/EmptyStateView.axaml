@@ -18,8 +18,6 @@
           <TextBlock Text="Open Bluetooth settings" />
         </StackPanel>
       </Button>
-      <TextBlock Classes="Caption" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0"
-                 Text="Tip: put a device in pairing mode near this PC and OpenSSC offers to connect it (Google Fast Pair)." />
     </StackPanel>
   </Grid>
 </UserControl>

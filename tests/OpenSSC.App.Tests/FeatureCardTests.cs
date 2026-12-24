@@ -173,7 +173,7 @@ public class FeatureCardTests
     public void InformationCardCallsACapabilitySupported_ExactlyWhenItHasACard(ProtocolGeneration generation, ControlTable table)
     {
         string[] Cards(params Capability[] capabilities) =>
-            FeatureCatalog.Create(Context(new FakeChannel(generation, capabilities)), new AppSettings(), new DeviceDetails(null, null, null))
+            FeatureCatalog.Create(Context(new FakeChannel(generation, capabilities)), new DeviceDetails(null, null, null))
                 .Select(f => $"{f.GetType().Name} {f.Title}").ToArray();
         var always = Cards();
         var wrong = Enumerable.Range(0, 256).Select(i => (byte)i)

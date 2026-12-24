@@ -32,23 +32,23 @@ public class FeatureCatalogTests
             "WH-1000XM5", 2, "T1 12 13 20 23 25 50 6B A1 D1 E1 E2 F1 F2 F3 F4 F9, T2 31 32 40 47",
             "Equalizer, NoiseControl, ConversationDetection, KeyAssignment, Playback, PairedHosts, AutoPowerOff, GeneralSetting D1, " +
             "DSEE Extreme, Pause when taken off, Voice assistant, Keep sound on the playing device, Bluetooth connection quality, " +
-            "Voice prompts, Power on and off sound, FastPairCard, PowerActions, DeviceInfo"
+            "Voice prompts, Power on and off sound, PowerActions, DeviceInfo"
         },
         {
             "WF-1000XM5", 2, "T1 12 21 22 24 50 6D B0 E1 F4 F5 F7 F8 FA FC F3, T2 32 40 46",
             "Equalizer, NoiseControl, ConversationDetection, KeyAssignment, CallSettings, PairedHosts, AutoPowerOff, " +
             "Spatial sound, Voice assistant, Wake word, Automatic volume, Ear tip material, Ear tip size, Bluetooth connection quality, " +
-            "Voice prompts, Spoken battery level, FastPairCard, DeviceInfo"
+            "Voice prompts, Spoken battery level, DeviceInfo"
         },
         {
             "ULT FIELD 7", 2, "T1 10 12 20 23 27 2C 2E 38 54 55 83 E1, T2 31 32 70 FA FC",
             "SoundEffect, CustomEq, Lighting, DjEffect, PairedHosts, Sound field optimisation, Keep sound on the playing device, Input, " +
-            "Bluetooth connection quality, Battery care, STAMINA mode, FastPairCard, PowerActions, DeviceInfo"
+            "Bluetooth connection quality, Battery care, STAMINA mode, PowerActions, DeviceInfo"
         },
         {
             "WH-1000XM4", 1, "T1 11 12 13 14 21 22 30 38 39 51 62 81 C1 D1 D2 E1 E2 F3 F4 F5 F6",
             "Equalizer, NoiseControl, NcOptimizer, ConversationDetection, KeyAssignment, PairedHosts, AutoPowerOff, GeneralSetting D1, " +
-            "GeneralSetting D2, DSEE Extreme, Pause when taken off, Bluetooth connection quality, Voice prompts, FastPairCard, PowerActions, DeviceInfo"
+            "GeneralSetting D2, DSEE Extreme, Pause when taken off, Bluetooth connection quality, Voice prompts, PowerActions, DeviceInfo"
         },
     };
 
@@ -68,7 +68,7 @@ public class FeatureCatalogTests
         Assert.Equal(bench.Context.Capabilities.All.Select(c => $"{c.Table} {c.Id:X2}"), declared);
 
         Assert.Equal(cards, Describe(bench.Cards));
-        Assert.Equal(["FastPairCard", "DeviceInfo"], bench.Cards.Where(c => c.IsAvailable && Describe(c) != "PowerActions").Select(Describe)); // the rest wait for an answer
+        Assert.Equal(["DeviceInfo"], bench.Cards.Where(c => c.IsAvailable && Describe(c) != "PowerActions").Select(Describe)); // the rest wait for an answer
     }
 
     [Theory] // a list that names nothing OpenSSC knows, or nothing at all
@@ -77,7 +77,7 @@ public class FeatureCatalogTests
     [InlineData(1, "T1 14 17 23 30 92 B1 C1")]
     [InlineData(2, "T1 10 11 59 72 95, T2 21 50 72 F0")]
     public void ADeviceWithoutKnownCapabilitiesGetsNoControls(int generation, string capabilities) =>
-        Assert.Equal("FastPairCard, DeviceInfo", Describe(new CardBench(generation, capabilities).Cards));
+        Assert.Equal("DeviceInfo", Describe(new CardBench(generation, capabilities).Cards));
 
     /// <summary>
     /// Characterisation: records which cards are tried when the device gives no list (S6). PROTOCOLS.md
@@ -92,10 +92,10 @@ public class FeatureCatalogTests
         "Automatic volume, Vibration, Microphone control, Ear tip material, Ear tip size, Default light colour, Keep sound on the playing device, Music hand-over, " +
         "Switch to the playing device, Input, Bluetooth connection quality, Audio connection, LE Audio mode, Bluetooth LE connection, Battery care, Power saving, " +
         "Extended battery life, Auto standby, Connect from standby, Touch panel light, Voice prompts, Voice prompt language, Spoken battery level, " +
-        "Power on and off sound, Effect beeps, FastPairCard, DeviceInfo")]
+        "Power on and off sound, Effect beeps, DeviceInfo")]
     [InlineData(1,
         "Equalizer, NoiseControl, ConversationDetection, KeyAssignment, PairedHosts, AutoPowerOff, DSEE upscaling, Virtual venue, Sound position, " +
-        "Pause when taken off, Vibration, Bluetooth connection quality, Power saving, Voice prompts, FastPairCard, DeviceInfo")]
+        "Pause when taken off, Vibration, Bluetooth connection quality, Power saving, Voice prompts, DeviceInfo")]
     public void WithoutAListMostFeaturesAreTried(int generation, string cards) =>
         Assert.Equal(cards.Split(", ").Order(), new CardBench(generation, null).Cards.Select(Describe).Order());
 
@@ -117,7 +117,7 @@ public class FeatureCatalogTests
         for (int id = 0; id <= 0xFF; id++)
         {
             var bench = new CardBench(generation, $"T{table} {id:X2}");
-            bool isUsed = bench.Cards.Any(c => c is not (FastPairCardViewModel or DeviceInfoViewModel)) ||
+            bool isUsed = bench.Cards.Any(c => c is not DeviceInfoViewModel) ||
                           BatteryViewModel.Queries(bench.Context).Any() || HasNoCardOfItsOwn(generation, table, id);
             bool isHandled = FeatureCatalog.IsHandled((ProtocolGeneration)generation, Table(table), (byte)id);
             if (isUsed != isHandled) wrong.Add($"{id:X2}: handled {isHandled}, cards {Describe(bench.Cards)}");

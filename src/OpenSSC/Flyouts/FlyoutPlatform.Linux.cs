@@ -28,15 +28,10 @@ internal static class FlyoutPlatform
         return true;
     }
 
-    /// <summary>Nothing to do: <see cref="Prepare"/> has done it.</summary>
-    public static void MakeUnfocused(Window window) { }
-
     public static void Raise(Window window)
     {
         if (Handle(window) is { } handle) X11.Raise(handle);
     }
-
-    public static bool IsInForeground(Window window) => window.IsActive;
 
     /// <summary>
     /// The centre of the window the user is working in, in physical pixels; null when there is none, or

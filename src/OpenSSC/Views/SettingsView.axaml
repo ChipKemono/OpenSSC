@@ -36,17 +36,6 @@
         </c:FASettingsExpanderItem>
       </c:FASettingsExpander>
 
-      <TextBlock Classes="SectionHeader" Text="Bluetooth" />
-      <c:FASettingsExpander Header="Google Fast Pair pop-ups"
-                            Description="{x:Static s:PlatformText.FastPairDescription}">
-        <c:FASettingsExpander.IconSource>
-          <c:FAFontIconSource Glyph="&#xE702;" FontFamily="{StaticResource IconFont}" />
-        </c:FASettingsExpander.IconSource>
-        <c:FASettingsExpander.Footer>
-          <ToggleSwitch AutomationProperties.Name="Google Fast Pair pop-ups" IsChecked="{Binding Settings.FastPairPopups}" />
-        </c:FASettingsExpander.Footer>
-      </c:FASettingsExpander>
-
       <TextBlock Classes="SectionHeader" Text="App" />
       <c:FASettingsExpander Header="{x:Static s:PlatformText.StartWithSystem}"
                             Description="{Binding StartWithSystemDescription}">

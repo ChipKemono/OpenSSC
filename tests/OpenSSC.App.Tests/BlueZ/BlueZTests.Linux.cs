@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using OpenSSC.Bluetooth;
 using OpenSSC.Bluetooth.BlueZ;
 using OpenSSC.Bluetooth.Discovery;
-using OpenSSC.Bluetooth.FastPair;
 using OpenSSC.Bluetooth.Transports;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Sessions;
@@ -143,7 +142,7 @@ public sealed class BlueZTests : IAsyncLifetime
 
     private async Task<(PairedSonyDevice Device, SimulatedDevice Simulated)> HeadphonesAsync()
     {
-        string path = _bluez.AddDevice(Headphones, "WH-1000XM5", connected: true, services: [BlueZDevice.AudioSink.ToString(), Gen2]);
+        string path = _bluez.AddDevice(Headphones, "WH-1000XM5", connected: true, services: [Gen2]);
         var simulated = SimulatedProfiles.OverEarGen2("WH-1000XM5");
         _bluez.Services[(path, Gen2)] = simulated.Connect;
         await WatchAsync();
@@ -303,97 +302,6 @@ public sealed class BlueZTests : IAsyncLifetime
         Assert.Equal(0, await opened.Transport.ReadAsync(buffer, TestContext.Current.CancellationToken));
         await opened.Transport.DisposeAsync();
         Assert.True(_bluez.WasCalled("StopNotify char0003"));
-    }
-
-    // --- Fast Pair
-
-    private static Dictionary<string, VariantValue> Advert(string data, short rssi) => new()
-    {
-        ["RSSI"] = rssi,
-        ["ServiceData"] = new Dict<string, VariantValue> { ["0000fe2c-0000-1000-8000-00805f9b34fb"] = VariantValue.Array(Convert.FromHexString(data)) }.AsVariantValue(),
-    };
-
-    [Fact]
-    public async Task Finds_and_pairs_a_device_that_advertises()
-    {
-        string path = FakeBlueZ.DevicePath(Headphones);
-        _bluez.SearchStarted = transport =>
-        {
-            if (transport == "le")
-            {
-                _bluez.AddDevice("5B:00:00:00:00:02", null, paired: false, classic: false, more: Advert("0A1B2C", -90)); // too far away
-                _bluez.AddDevice("5B:00:00:00:00:03", null, paired: false, classic: false, more: Advert("00112233445566", -40)); // not in pairing mode
-                _bluez.AddDevice("5B:00:00:00:00:04", null, paired: false, classic: false, more: Advert("D1E2F3", -40));
-                return;
-            }
-            _bluez.AddDevice("00:00:5E:00:53:11", "Television", paired: false, more: new() { ["RSSI"] = (short)-40 });
-            _bluez.AddDevice(Headphones, "WH-1000XM5", paired: false, more: new() { ["RSSI"] = (short)-40 });
-        };
-        _bluez.Pairing = async device =>
-        {
-            if (!await _bluez.AskAgentAsync(device, 4711)) return "org.bluez.Error.AuthenticationRejected";
-            _bluez.Set(device, "Paired", true);
-            return null;
-        };
-        await WatchAsync();
-        using var nearby = new BlueZNearbyDevices(_bus, pause: TimeSpan.FromMilliseconds(100));
-        var adverts = new ConcurrentQueue<FastPairAdvertisement>();
-        nearby.DiscoverableDeviceSeen += adverts.Enqueue;
-        nearby.StartScanning();
-        await Until(() => !adverts.IsEmpty);
-        nearby.StopScanning();
-        Assert.All(adverts, a => Assert.Equal("D1E2F3", a.ModelId));
-
-        var found = await nearby.FindAsync(adverts.First(), "WH-1000XM5", TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        Assert.Equal((path, "WH-1000XM5", "D1E2F3"), (found?.Id, found?.Name, found?.FastPairModelId));
-
-        var refused = await nearby.PairAsync(path, _ => Task.FromResult(false));
-        Assert.Equal((false, "Not paired, because the numbers weren't the same."), (refused.IsPaired, refused.Problem));
-
-        string? shown = null;
-        Assert.True((await nearby.PairAsync(path, pin => { shown = pin; return Task.FromResult(true); })).IsPaired);
-        Assert.Equal("004711", shown);
-        await Until(() => _listed.ContainsKey(path) && _bluez.WasCalled($"Connect {path[(path.LastIndexOf('/') + 1)..]}"));
-        Assert.True(_bluez.Get(path, "Trusted").GetBool());
-    }
-
-    [Fact]
-    public async Task Looks_again_for_a_device_BlueZ_has_forgotten()
-    {
-        await WatchAsync();
-        string path = FakeBlueZ.DevicePath(Headphones);
-        _bluez.SearchStarted = _ => _bluez.AddDevice(Headphones, "WH-1000XM5", paired: false);
-        using var nearby = new BlueZNearbyDevices(_bus);
-        Assert.True((await nearby.PairAsync(path, _ => Task.FromResult(false))).IsPaired);
-        Assert.True(_bluez.WasCalled("StartDiscovery bredr"));
-    }
-
-    [Fact]
-    public async Task Pairing_does_not_wait_for_a_search()
-    {
-        string path = _bluez.AddDevice(Headphones, "WH-1000XM5", paired: false);
-        await WatchAsync();
-        using var nearby = new BlueZNearbyDevices(_bus);
-        var search = nearby.FindAsync(new("D1E2F3", true, 1, null, -40, false), null, TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
-        await Until(() => _bluez.WasCalled("StartDiscovery bredr"));
-
-        Assert.True((await nearby.PairAsync(path, _ => Task.FromResult(true)).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).IsPaired);
-        Assert.True(_bluez.Calls.IndexOf("StopDiscovery hci0") < _bluez.Calls.IndexOf("Pair"));
-        Assert.Null(await search);
-    }
-
-    [Fact]
-    public async Task Does_not_search_while_audio_is_connected()
-    {
-        string path = _bluez.AddDevice(Headphones, "WH-1000XM5", connected: true, services: [BlueZDevice.AudioSink.ToString()]);
-        await WatchAsync();
-        using var nearby = new BlueZNearbyDevices(_bus, pause: TimeSpan.FromMilliseconds(20));
-        nearby.StartScanning();
-        await Task.Delay(300, TestContext.Current.CancellationToken);
-        Assert.False(_bluez.WasCalled("StartDiscovery le"));
-
-        _bluez.Set(path, "Connected", false);
-        await Until(() => _bluez.WasCalled("StartDiscovery le"));
     }
 
     /// <summary>The device's end of a channel: silent, and it knows when it was closed.</summary>

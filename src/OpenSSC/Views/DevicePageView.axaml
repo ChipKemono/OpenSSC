@@ -32,7 +32,6 @@
     <DataTemplate DataType="lit:LightingViewModel"><fv:LightingView /></DataTemplate>
     <DataTemplate DataType="lit:DjEffectViewModel"><fv:DjEffectView /></DataTemplate>
     <DataTemplate DataType="con:PairedHostsViewModel"><fv:PairedHostsView /></DataTemplate>
-    <DataTemplate DataType="con:FastPairCardViewModel"><fv:FastPairCardView /></DataTemplate>
     <DataTemplate DataType="pwr:AutoPowerOffViewModel"><fv:AutoPowerOffView /></DataTemplate>
     <DataTemplate DataType="pwr:PowerActionsViewModel"><fv:PowerActionsView /></DataTemplate>
     <DataTemplate DataType="pwr:UsbPortViewModel"><fv:UsbPortView /></DataTemplate>

@@ -21,20 +21,16 @@ public sealed class AppSettingsTests : IDisposable
         settings.ConnectionFlyouts = false;
         settings.ModeFlyouts = false;
         settings.BatteryFlyouts = false;
-        settings.FastPairPopups = false;
         settings.LogProtocolTraffic = false;
         settings.Window = new WindowPlacement(-1200, 80, 1026.4, 718.4, Maximised: true);
-        settings.RememberFastPairModel("0A1B2C", "WH-1000XM5");
 
         var again = AppSettings.Load(FilePath);
 
         Assert.False(again.ConnectionFlyouts);
         Assert.False(again.ModeFlyouts);
         Assert.False(again.BatteryFlyouts);
-        Assert.False(again.FastPairPopups);
         Assert.False(again.LogProtocolTraffic);
         Assert.Equal(new WindowPlacement(-1200, 80, 1026.4, 718.4, Maximised: true), again.Window);
-        Assert.Equal("WH-1000XM5", again.FastPairModels["0a1b2c"]);
         Assert.Equal(["settings.json"], Directory.GetFiles(_folder).Select(Path.GetFileName));
     }
 
@@ -42,6 +38,7 @@ public sealed class AppSettingsTests : IDisposable
     [InlineData("{}")]
     [InlineData("null")]
     [InlineData("""{ "SomethingNewer": 5 }""")]
+    [InlineData("""{ "FastPairPopups": false, "FastPairModels": { "0A1B2C": "WH-1000XM5" } }""")] // from before Fast Pair was removed
     public void Missing_settings_keep_their_defaults(string json)
     {
         File.WriteAllText(FilePath, json);
@@ -51,9 +48,7 @@ public sealed class AppSettingsTests : IDisposable
         Assert.True(settings.ConnectionFlyouts);
         Assert.True(settings.ModeFlyouts);
         Assert.True(settings.BatteryFlyouts);
-        Assert.True(settings.FastPairPopups);
         Assert.True(settings.LogProtocolTraffic);
-        Assert.Empty(settings.FastPairModels);
         Assert.Null(settings.Window);
     }
 
@@ -71,7 +66,7 @@ public sealed class AppSettingsTests : IDisposable
     [Theory]
     [InlineData("")]
     [InlineData("""{ "ConnectionFlyouts": fal""")]
-    [InlineData("""{ "FastPairModels": 3 }""")]
+    [InlineData("""{ "Window": 3 }""")]
     [InlineData("\0\0\0\0\0\0\0\0")]
     public void A_damaged_file_is_kept_under_another_name(string damaged)
     {
@@ -133,12 +128,13 @@ public sealed class AppSettingsTests : IDisposable
     [Fact]
     public void The_file_has_the_format_of_earlier_versions()
     {
-        AppSettings.Load(FilePath).RememberFastPairModel("0A1B2C", "WH-1000XM5");
+        var settings = AppSettings.Load(FilePath);
+        settings.ModeFlyouts = false;
+        settings.ModeFlyouts = true;
 
         using var json = JsonDocument.Parse(File.ReadAllText(FilePath));
-        foreach (var name in new[] { "ConnectionFlyouts", "ModeFlyouts", "BatteryFlyouts", "FastPairPopups", "LogProtocolTraffic" })
+        foreach (var name in new[] { "ConnectionFlyouts", "ModeFlyouts", "BatteryFlyouts", "LogProtocolTraffic" })
             Assert.Equal(JsonValueKind.True, json.RootElement.GetProperty(name).ValueKind);
-        Assert.Equal("WH-1000XM5", json.RootElement.GetProperty("FastPairModels").GetProperty("0A1B2C").GetString());
     }
 
 #if LINUX

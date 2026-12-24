@@ -15,15 +15,9 @@ internal sealed record BlueZAdapter(string Path, string Address, bool IsPowered)
 /// <param name="IsConnected">For a Classic device: over Classic. Its Bluetooth LE side can be connected without it.</param>
 /// <param name="Services">The services BlueZ has cached.</param>
 /// <param name="ServicesResolved">Reading the services has finished on this connection.</param>
-/// <param name="Rssi">Signal strength; only known while a search is running and the device is in range.</param>
-/// <param name="FastPairData">What it advertises for Google Fast Pair, if anything.</param>
-internal sealed record BlueZDevice(string Path, string Adapter, ulong Address, bool HasPublicAddress, string? Name, bool IsClassic, bool IsPaired,
-    bool IsConnected, IReadOnlyList<Guid> Services, bool ServicesResolved, short? Rssi, byte[]? FastPairData)
+internal sealed record BlueZDevice(string Path, ulong Address, string? Name, bool IsClassic, bool IsPaired,
+    bool IsConnected, IReadOnlyList<Guid> Services, bool ServicesResolved)
 {
-    private const string FastPairService = "0000fe2c-0000-1000-8000-00805f9b34fb";
-
-    public static readonly Guid AudioSink = new("0000110b-0000-1000-8000-00805f9b34fb");
-
     /// <summary>The properties this record is made of that matter for a paired device; the others change all the time during a search.</summary>
     public static bool IsAboutPairedDevice(BlueZChange change) =>
         change.Kind == BlueZChangeKind.Reset ||
@@ -41,23 +35,10 @@ internal sealed record BlueZDevice(string Path, string Adapter, ulong Address, b
         bool isConnected = isClassic && interfaces.TryGetValue(BlueZBus.ClassicBearerInterface, out var bearer) && bearer.ContainsKey("Connected")
             ? bearer.Flag("Connected")
             : values.Flag("Connected");
-        return new(path, values.TryGetValue("Adapter", out var adapter) && adapter.Type == VariantValueType.ObjectPath ? adapter.GetObjectPathAsString() : "",
-            address, values.Text("AddressType") != "random", values.Text("Name") ?? values.Text("Alias"), isClassic, values.Flag("Paired"), isConnected,
-            [.. values.Texts("UUIDs").Select(u => Guid.TryParse(u, out var id) ? id : Guid.Empty)], values.Flag("ServicesResolved"),
-            values.TryGetValue("RSSI", out var rssi) && rssi.Type == VariantValueType.Int16 ? rssi.GetInt16() : null, ReadFastPair(values));
+        return new(path, address, values.Text("Name") ?? values.Text("Alias"), isClassic, values.Flag("Paired"), isConnected,
+            [.. values.Texts("UUIDs").Select(u => Guid.TryParse(u, out var id) ? id : Guid.Empty)], values.Flag("ServicesResolved"));
     }
 
-    private static byte[]? ReadFastPair(Dictionary<string, VariantValue> values)
-    {
-        if (!values.TryGetValue("ServiceData", out var all) || all.Type != VariantValueType.Dictionary) return null;
-        for (int i = 0; i < all.Count; i++)
-        {
-            var (key, value) = all.GetDictionaryEntry(i);
-            if (!key.GetString().Equals(FastPairService, StringComparison.OrdinalIgnoreCase)) continue;
-            return value.Bytes();
-        }
-        return null;
-    }
 }
 
 /// <summary>Reads D-Bus values without failing on one that is missing or has another type.</summary>

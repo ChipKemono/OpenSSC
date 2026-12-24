@@ -39,7 +39,7 @@ public class UiSnapshotTests
             Logger.Sink = sink;
             Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
 
-            var registry = new DeviceRegistry(new AppSettings(), new FakeDialogs(), demo: true);
+            var registry = new DeviceRegistry(new FakeDialogs(), demo: true);
             await registry.StartAsync();
             var main = new MainWindowViewModel(registry, new SettingsViewModel(new AppSettings(), _ => { }, () => Task.CompletedTask));
             var window = new MainWindow

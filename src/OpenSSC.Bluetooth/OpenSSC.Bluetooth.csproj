@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Bluetooth integration: RFCOMM and GATT control transports, the paired-device watcher, adapter
-    state, and Google Fast Pair discovery and pairing. It talks to WinRT on Windows and to BlueZ
-    (over D-Bus) on Linux; the protocol itself is in OpenSSC.Core.
+    Bluetooth integration: RFCOMM and GATT control transports, the paired-device watcher and
+    adapter state. It talks to WinRT on Windows and to BlueZ (over D-Bus) on Linux; the protocol
+    itself is in OpenSSC.Core.
   -->
   <PropertyGroup>
     <TargetFramework>$(AppTargetFramework)</TargetFramework>

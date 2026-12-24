@@ -11,7 +11,6 @@ Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look), using 
 - **Your devices, not a catalogue.** The left-hand list shows only the Sony devices paired with this PC's Bluetooth adapter. Pair one in the Bluetooth settings and it appears; unpair it and it goes.
 - **Every control the device reports.** When a device connects it lists the features it has. OpenSSC builds the page from that list, so each model gets the controls it actually supports, grouped in tabs: Sound, Noise control, Controls, Lights & party, Connections, Battery & power, and System.
 - **Older devices too.** Soundbars, speakers and audio systems that used Sony's Music Center (SongPal) app describe their own settings, and OpenSSC shows them. See [Music Center devices](#music-center-devices).
-- **Google Fast Pair.** Put any supported Sony device in pairing mode near the PC and OpenSSC offers to connect it, as an Android phone would.
 - **Flyouts.** Small pop-ups at the bottom of the screen when a device connects or disconnects, when the battery runs low or starts charging, and when you change a mode with the device's own buttons. They never take focus.
 - **Runs quietly.** Closing the window keeps OpenSSC in the notification area (the system tray on Linux; on a desktop without one it is minimised). **Settings › Start with Windows**, or **Start when you sign in** on Linux, starts it hidden.
 
@@ -23,7 +22,7 @@ Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look), using 
 | Noise control | Noise cancelling / ambient sound / off, ambient level, focus on voices, noise-cancelling strength, adapt to surroundings, noise-cancelling optimiser, Speak-to-Chat (sensitivity, voice focus, return time), automatic noise control |
 | Controls | Button and touch assignments, volume and media keys, call settings, pause when taken off, automatic playback, voice assistant, wake word, head gestures, automatic volume, vibration, microphone control, ear-tip type |
 | Lights & party | Light modes, default light colour, DJ effects with a touch pad |
-| Connections | The device's own list of paired phones and PCs (connect, disconnect, unpair, play here), keep sound on the playing device, music hand-over, switch to the playing device, input source (only the inputs the speaker has), multipoint, connection quality (sound vs stability), Classic or LE Audio, LE Audio mode, Bluetooth LE connection, Google Fast Pair |
+| Connections | The device's own list of paired phones and PCs (connect, disconnect, unpair, play here), keep sound on the playing device, music hand-over, switch to the playing device, input source (only the inputs the speaker has), multipoint, connection quality (sound vs stability), Classic or LE Audio, LE Audio mode, Bluetooth LE connection |
 | Battery & power | Battery per device, earbud and case; automatic power off; battery care; power saving; STAMINA mode / extended battery life; auto standby; connect from standby; touch-panel light; USB-port moisture; turn off; reset |
 | System | Voice prompts and language, spoken battery level, power and effect sounds, settings the device describes itself, and an **About this device** panel listing every feature the device reported |
 
@@ -44,11 +43,9 @@ OpenSSC also speaks the two protocols of Sony's older Music Center (SongPal) app
 
 Of these devices only an **HT-MT300** has been tried (protocol version 5.000, one of the two protocols). Its settings load, and sound field, night mode, voice, mute, Sofa Mode, subwoofer volume and input source could be changed. Its Bluetooth connection ends a few seconds after it switches to another input. Everything else here is untested, so all of these cards are marked Experimental. Playback buttons, music browsing, network set-up and firmware updates are not included. The protocols are described in [docs/MUSIC-CENTRE-PROTOCOL.md](docs/MUSIC-CENTRE-PROTOCOL.md).
 
-While one of these devices is connected, OpenSSC pauses its scan for Fast Pair devices: an HT-MT300 kept losing its connection with the scan running.
-
 Some of these devices connect to a service on the PC instead of offering one. When a paired Sony device may need it, OpenSSC offers that service, and it accepts connections only from paired Sony devices in its list.
 
-Hardware-tested so far: **ULT FIELD 7** (firmware 3000), and the HT-MT300 as described above. The WH-1000XM4 layouts come from public work. Reports from other models are very welcome; see [Diagnostics](#diagnostics).
+Hardware-tested so far: **ULT FIELD 7** (firmware 3000), **WH-1000XM4**, and the HT-MT300 as described above. Reports from other models are very welcome; see [Diagnostics](#diagnostics).
 
 ## Build and run
 
@@ -84,15 +81,8 @@ Each command works on its own system. To check on one system that the code still
 
 ### Linux
 
-- The settings channel has not been tried with a real Sony device on Linux yet. It is tested against a stand-in for BlueZ and simulated devices. Reports are very welcome; see [Diagnostics](#diagnostics).
-- Fast Pair searches in short bursts, and waits while a Bluetooth audio device is connected, because searching can make its sound stutter.
+- Tried with an HT-MT300, a WH-1000XM4 and a ULT FIELD 7 on Fedora with KDE Plasma.
 - On Wayland the desktop doesn't tell OpenSSC which screen you are working on unless the active window is an X11 one, so with several screens a flyout can appear on another one.
-
-## How Fast Pair works here
-
-A device in pairing mode advertises Google's Fast Pair service (0xFE2C) with its model ID. OpenSSC listens for those adverts, and when one comes from close by it looks for the unpaired Sony device (at the advertised address when the device uses its public address, otherwise with a short Bluetooth search) and offers it in a pop-up. If no pop-up appears, the log (Settings › Diagnostics) has a line for every Fast Pair advert the PC heard, saying whether the device was in pairing mode and close enough. **Connect** pairs it through Windows or BlueZ, and it then appears in the device list.
-
-Full Fast Pair also verifies the device using keys that only Google holds, so OpenSSC uses the system's standard pairing for the last step, as Windows' own Swift Pair does. OpenSSC remembers which Fast Pair model ID belonged to which model after a successful pairing, so the next pop-up for that model can name it straight away. That mapping is stored locally and never sent anywhere.
 
 ## Diagnostics
 
@@ -134,7 +124,7 @@ OpenSSC is in English only. Its text is in the code, not in resource files.
 
 ```
 src/OpenSSC.Core        Protocol, sessions, value tables, model catalogue, simulator (no platform APIs)
-src/OpenSSC.Bluetooth   RFCOMM and GATT transports, paired-device watcher, Fast Pair
+src/OpenSSC.Bluetooth   RFCOMM and GATT transports, paired-device watcher
 src/OpenSSC             The Avalonia app: ViewModels, Views, Services
 tests/                  Core tests, and app tests with headless UI snapshots
 tools/Probe             Raw protocol probe for developers
@@ -148,4 +138,4 @@ Copyright (C) 2026 OpenSSC contributors.
 
 OpenSSC is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for details.
 
-Sony, WH-1000X, WF-1000X, LinkBuds, ULT, INZONE, DSEE, STAMINA and Speak-to-Chat are trademarks of Sony Group Corporation. Google Fast Pair is a trademark of Google LLC. Other names are trademarks of their owners.
+Sony, WH-1000X, WF-1000X, LinkBuds, ULT, INZONE, DSEE, STAMINA and Speak-to-Chat are trademarks of Sony Group Corporation. Other names are trademarks of their owners.
