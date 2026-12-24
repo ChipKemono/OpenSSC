@@ -7,9 +7,9 @@ This guide explains how OpenSSC is put together and how to add a control. Code c
 ```
 OpenSSC (app)            Avalonia views, view-models, app services
    │
-   ├── OpenSSC.Bluetooth  Windows Bluetooth: transports, paired devices, Fast Pair
+   ├── OpenSSC.Bluetooth  Bluetooth on Windows and Linux: transports, paired devices, Fast Pair
    │       │
-   └───────┴── OpenSSC.Core   The protocol and everything that doesn't need Windows
+   └───────┴── OpenSSC.Core   The protocol and everything that doesn't need the system
 ```
 
 **OpenSSC.Core** (`net10.0`, no platform APIs, fully unit-tested)
@@ -28,13 +28,14 @@ OpenSSC (app)            Avalonia views, view-models, app services
 | `Catalog/ModelCatalog.cs` | Supported models (spec §2.2) and name matching |
 | `Simulation/` | A scripted device that speaks the protocol, used by tests and demo mode |
 
-**OpenSSC.Bluetooth** (`net10.0-windows`)
+**OpenSSC.Bluetooth** (`net10.0-windows` through WinRT, `net10.0` on Linux through BlueZ)
 
 | Folder | What's in it |
 | --- | --- |
 | `Transports/` | `RfcommTransport` (Bluetooth Classic), `GattTransport` (Bluetooth LE, spec §6.2) and `MusicCentreListener` (channels opened by the device) |
 | `Discovery/` | `PairedDeviceWatcher` (paired Sony devices only, Classic and LE merged), `PairedSonyDevice`, `BluetoothAdapterMonitor` |
-| `FastPair/` | Fast Pair advert scanning, finding the advertised device, and Windows pairing |
+| `FastPair/` | Fast Pair advert scanning, finding the advertised device, and pairing |
+| `BlueZ/` | Linux only: the D-Bus connection to BlueZ, a mirror of its objects, and the profiles that open RFCOMM channels |
 
 **OpenSSC** (the app)
 
@@ -44,7 +45,17 @@ OpenSSC (app)            Avalonia views, view-models, app services
 | `ViewModels/` | Main window, device pages, battery, settings, the Fast Pair pop-up |
 | `ViewModels/Features/` | One view-model per card, grouped by tab, plus `FeatureCatalog` and the generic settings |
 | `Views/` and `Views/Features/` | One view per page and per card |
-| `Flyouts/` | The taskbar flyout and the Fast Pair pop-up windows |
+| `Flyouts/` | The flyout and the Fast Pair pop-up windows |
+
+## Windows and Linux
+
+A type that differs per system is split over files: `X.cs` has the shared part, `X.Windows.cs` and `X.Linux.cs` the rest. `Directory.Build.targets` leaves the other system's files out, so the rest of the code needs no conditions. The `AppPlatform` property chooses the system; by default it is the one you build on. Before you push, build for the other one as well, for example `dotnet build -p:AppPlatform=windows -warnaserror` on Linux.
+
+- **Texts** that name something of the system are in `PlatformText`.
+- **Icons** come from Segoe Fluent Icons on Windows and from FluentAvalonia's font elsewhere, which lacks some. `Glyphs.Pick` names a stand-in. Check a new icon on both.
+- **RFCOMM on Linux** goes through BlueZ profiles: OpenSSC registers the service, calls `ConnectProfile`, and BlueZ hands over a socket. BlueZ keeps a copy, so `RfcommTransport` shuts the socket down instead of only closing it.
+- **Windows without Mica** need a solid background: anything transparent shows the desktop.
+- `tests/OpenSSC.App.Tests/BlueZ` runs the Linux code against `FakeBlueZ` on a private `dbus-daemon`. To run the app itself against another bus, set `DBUS_SYSTEM_BUS_ADDRESS`.
 
 ## From a paired device to a card
 

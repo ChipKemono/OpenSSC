@@ -4,6 +4,7 @@ using OpenSSC.Core.Codecs;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Messages;
 using OpenSSC.Core.Values;
+using OpenSSC.Services;
 
 namespace OpenSSC.ViewModels.Features.Connections;
 
@@ -113,7 +114,7 @@ public sealed partial class PairedHostsViewModel : FeatureViewModel
     {
         (HostAction.Unpair, true) => ("Unpair this PC?",
             $"{Context.DeviceName} will forget this PC and disconnect, and OpenSSC can't reach it any more. To use them together again, " +
-            $"remove {Context.DeviceName} in Windows Bluetooth settings, put it in pairing mode and pair it again."),
+            $"remove {Context.DeviceName} in {PlatformText.BluetoothSettings}, put it in pairing mode and pair it again."),
         (HostAction.Unpair, false) => ($"Unpair {host.DisplayName}?",
             $"{Context.DeviceName} will forget this device. To use them together again, put {Context.DeviceName} in pairing mode and pair from the other device."),
         (HostAction.Disconnect, true) => ("Disconnect this PC?",

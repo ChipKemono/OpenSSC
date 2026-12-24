@@ -23,6 +23,7 @@ public partial class FlyoutWindow : Window
     public FlyoutWindow()
     {
         InitializeComponent();
+        FlyoutPlatform.Prepare(this);
         _hold = new DispatcherTimer { Interval = HoldTime };
         _hold.Tick += (_, _) => { _hold.Stop(); BeginExit(); };
         _exit = new DispatcherTimer { Interval = ExitTime };
@@ -58,7 +59,7 @@ public partial class FlyoutWindow : Window
             Dispatcher.UIThread.Post(() =>
             {
                 Reposition();
-                RaiseToTop();
+                FlyoutPlatform.Raise(this);
                 RestoreTransitions();
                 Surface.Opacity = 1;
                 Surface.RenderTransform = TransformOperations.Parse("none");
@@ -66,7 +67,7 @@ public partial class FlyoutWindow : Window
         }
         else
         {
-            Dispatcher.UIThread.Post(() => { Reposition(); RaiseToTop(); }, DispatcherPriority.Render);
+            Dispatcher.UIThread.Post(() => { Reposition(); FlyoutPlatform.Raise(this); }, DispatcherPriority.Render);
             Surface.Opacity = 1;
             Surface.RenderTransform = TransformOperations.Parse("none");
         }
@@ -98,11 +99,6 @@ public partial class FlyoutWindow : Window
         ];
     }
 
-    private void RaiseToTop()
-    {
-        if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0) Win32.BringToTopmost(hwnd);
-    }
-
     /// <summary>Bottom-centre of the screen you're working on, 24 px above the taskbar (as the system OSD).</summary>
     private void Reposition()
     {
@@ -116,19 +112,5 @@ public partial class FlyoutWindow : Window
         Position = new PixelPoint(area.X + (area.Width - width) / 2, area.Bottom - height - gap);
     }
 
-    /// <summary>No activation, no Alt+Tab entry, and mouse input passes straight through.</summary>
-    private void ApplyWindowStyles()
-    {
-        if (TryGetPlatformHandle()?.Handle is not { } hwnd || hwnd == 0) return;
-        Win32.AddExStyle(hwnd,
-            Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_LAYERED,
-            Win32.WS_EX_APPWINDOW);
-        if (!_styled)
-        {
-            Win32.SetLayeredWindowAttributes(hwnd, 0, 255, Win32.LWA_ALPHA);
-            Win32.SetCorners(hwnd, round: true);
-            Win32.SetBorderColor(hwnd, Win32.DWMWA_COLOR_NONE);
-            _styled = true;
-        }
-    }
+    private void ApplyWindowStyles() => _styled |= FlyoutPlatform.MakePassive(this, first: !_styled);
 }

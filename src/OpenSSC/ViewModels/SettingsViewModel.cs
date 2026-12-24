@@ -6,7 +6,7 @@ using OpenSSC.Services;
 namespace OpenSSC.ViewModels;
 
 /// <summary>The app's own settings page.</summary>
-/// <param name="startup">Null in demo mode, which can't change whether OpenSSC starts with Windows.</param>
+/// <param name="startup">Null in demo mode, which can't change whether OpenSSC starts with the system.</param>
 public sealed partial class SettingsViewModel(
     AppSettings settings, Action<DeviceNotice> showFlyout, Func<Task> quit, StartupRegistration? startup = null) : ObservableObject
 {
@@ -16,26 +16,26 @@ public sealed partial class SettingsViewModel(
 
     public AppSettings Settings { get; } = settings;
 
-    public bool CanStartWithWindows => startup is not null;
+    public bool CanStartWithSystem => startup is not null;
 
-    public string StartWithWindowsDescription => CanStartWithWindows
-        ? "Start in the notification area when you sign in, so flyouts work right away"
+    public string StartWithSystemDescription => CanStartWithSystem
+        ? PlatformText.StartWithSystemDescription
         : "Not available in demo mode";
 
-    public bool StartWithWindows
+    public bool StartWithSystem
     {
         get
         {
             try { return _refused ?? startup is { IsEnabled: true }; }
             catch (Exception ex)
             {
-                Log.Error("Could not read whether OpenSSC starts with Windows", ex);
+                Log.Error("Could not read whether OpenSSC starts with the system", ex);
                 return false;
             }
         }
         set
         {
-            if (startup is null || value == StartWithWindows) return;
+            if (startup is null || value == StartWithSystem) return;
             try
             {
                 startup.Set(value);
@@ -43,14 +43,14 @@ public sealed partial class SettingsViewModel(
             }
             catch (Exception ex)
             {
-                Log.Error("Could not change whether OpenSSC starts with Windows", ex);
-                StartupProblem = "Windows didn't let OpenSSC change this. The log has the details.";
+                Log.Error("Could not change whether OpenSSC starts with the system", ex);
+                StartupProblem = PlatformText.StartupRefused;
                 // The switch only goes back when it sees the value change, and not while it is setting it.
                 _refused = value;
                 _ui.Post(_ =>
                 {
                     _refused = null;
-                    OnPropertyChanged(nameof(StartWithWindows));
+                    OnPropertyChanged(nameof(StartWithSystem));
                 }, null);
             }
             OnPropertyChanged();

@@ -66,7 +66,7 @@ public sealed class ExitSequence(Func<Task> releaseDevices, Action<int> shutDown
     {
         if (HasStarted) return;
         HasStarted = true;
-        Log.Info("OpenSSC exiting because Windows is signing out or shutting down");
+        Log.Info("OpenSSC exiting because the user is signing out or the PC is shutting down");
         try
         {
             Task.Run(releaseDevices).WaitAsync(SignOutReleaseTime, _time).GetAwaiter().GetResult();

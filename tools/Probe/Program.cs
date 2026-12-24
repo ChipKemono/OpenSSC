@@ -25,8 +25,6 @@ using OpenSSC.Bluetooth.Transports;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Link;
-using Windows.Devices.Bluetooth;
-using Windows.Devices.Enumeration;
 
 if (args.Length < 2)
 {
@@ -57,41 +55,21 @@ foreach (var argument in args.Skip(listen || listServices || tried is not null ?
 Log.AddSink(new ConsoleSink());
 Log.TraceEnabled = false; // the probe prints traffic itself
 
-var infos = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true));
-var info = infos.FirstOrDefault(i => i.Name.Equals(args[0], StringComparison.OrdinalIgnoreCase));
-if (info is null)
-{
-    Console.WriteLine($"No paired device named \"{args[0]}\". Paired: {string.Join(", ", infos.Select(i => i.Name))}");
-    return 1;
-}
-
-var device = await BluetoothDevice.FromIdAsync(info.Id);
-if (device is null)
-{
-    Console.WriteLine($"Windows can't open \"{info.Name}\". Is Bluetooth on?");
-    return 1;
-}
-Console.WriteLine($"{device.Name}: {device.ConnectionStatus}");
+if (await ProbeDevice.FindAsync(args[0]) is not { } device) return 1;
+Console.WriteLine($"{device.Name}: {device.Status}");
 
 if (listServices)
 {
-    var found = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
-    if (found.Services.Count == 0)
-    {
-        Console.WriteLine("The device didn't answer; showing what Windows remembers from pairing.");
-        found = await device.GetRfcommServicesAsync(BluetoothCacheMode.Cached);
-    }
-    Console.WriteLine($"{found.Services.Count} RFCOMM services ({found.Error})");
-    foreach (var service in found.Services)
-        Console.WriteLine($"  {service.ServiceId.Uuid}  {ControlServiceIds.RfcommServices.FirstOrDefault(s => s.Uuid == service.ServiceId.Uuid)}");
+    foreach (var service in await device.ListServicesAsync())
+        Console.WriteLine($"  {service}  {ControlServiceIds.RfcommServices.FirstOrDefault(s => s.Uuid == service)}");
     return 0;
 }
 
 using var listener = new MusicCentreListener();
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 var opened = tried is { } chosen
-    ? new OpenedTransport(await RfcommTransport.ConnectToServiceAsync(device, chosen, limit.Token), default, null, $"service {chosen}")
-    : listen ? await WaitForDeviceAsync() : await RfcommTransport.ConnectAsync(device, limit.Token);
+    ? new OpenedTransport(await device.ConnectToServiceAsync(chosen, limit.Token), default, null, $"service {chosen}")
+    : listen ? await WaitForDeviceAsync() : await device.ConnectAsync(limit.Token);
 if (opened is null)
 {
     Console.WriteLine("The device didn't open a channel.");
@@ -131,11 +109,11 @@ static int Wrong(string argument)
 
 async Task<OpenedTransport?> WaitForDeviceAsync()
 {
-    listener.Accept(device.BluetoothAddress, () => { });
+    listener.Accept(device.Address, () => { });
     Console.WriteLine("Waiting for the device to open a channel…");
     for (int i = 0; i < 240; i++)
     {
-        if (listener.Take(device.BluetoothAddress) is { } incoming) return incoming;
+        if (listener.Take(device.Address) is { } incoming) return incoming;
         await Task.Delay(250);
     }
     return null;

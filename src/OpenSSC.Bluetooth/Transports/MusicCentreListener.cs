@@ -1,11 +1,7 @@
-using System.Runtime.InteropServices.WindowsRuntime;
-using System.Text;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Sessions;
 using OpenSSC.Core.Transport;
-using Windows.Devices.Bluetooth.Rfcomm;
-using Windows.Networking.Sockets;
 
 namespace OpenSSC.Bluetooth.Transports;
 
@@ -15,16 +11,14 @@ namespace OpenSSC.Bluetooth.Transports;
 /// only once a paired Sony device might need it, and only channels from
 /// devices that asked for one (<see cref="Accept"/>) are kept.
 /// </summary>
-public sealed class MusicCentreListener : IDisposable
+public sealed partial class MusicCentreListener : IDisposable
 {
-    private const uint SdpServiceNameAttribute = 0x0100;
-    private const byte SdpTextType = (4 << 3) | 5; // text, with a one-byte length
+    /// <summary>Music Center registers under this name; a device may look for it.</summary>
+    private const string ServiceName = "com.sony.songpal.tandem";
 
     private readonly object _gate = new();
     private readonly Dictionary<ulong, Action> _accepted = [];
-    private readonly Dictionary<ulong, StreamSocket> _waiting = [];
-    private RfcommServiceProvider? _provider;
-    private StreamSocketListener? _listener;
+    private readonly Dictionary<ulong, IByteTransport> _waiting = [];
     private bool _starting, _disposed;
 
     /// <summary>
@@ -48,14 +42,6 @@ public sealed class MusicCentreListener : IDisposable
         StartAsync().LogFailure("Offering the Music Centre service");
     }
 
-    private void Withdraw()
-    {
-        try { _provider?.StopAdvertising(); } catch { /* already stopped */ }
-        _listener?.Dispose();
-        _provider = null;
-        _listener = null;
-    }
-
     /// <summary>Stops keeping channels from this address.</summary>
     public void Forget(ulong address)
     {
@@ -67,82 +53,52 @@ public sealed class MusicCentreListener : IDisposable
     public void Drop(ulong address)
     {
         lock (_gate)
-            if (_waiting.Remove(address, out var socket)) socket.Dispose();
+            if (_waiting.Remove(address, out var channel)) Close(channel);
     }
 
     /// <summary>Takes the channel this device opened, or null if it hasn't opened one.</summary>
     public OpenedTransport? Take(ulong address)
     {
-        StreamSocket? socket;
+        IByteTransport? channel;
         lock (_gate)
-            if (!_waiting.Remove(address, out socket)) return null;
-        return new OpenedTransport(new RfcommTransport(socket), TransportKind.Rfcomm, null, "Bluetooth Classic (RFCOMM, opened by the device)")
+            if (!_waiting.Remove(address, out channel)) return null;
+        return new OpenedTransport(channel, TransportKind.Rfcomm, null, "Bluetooth Classic (RFCOMM, opened by the device)")
         {
             Protocol = ControlProtocol.MusicCentreTandem,
         };
     }
 
-    private async Task StartAsync()
+    /// <summary>A device opened a channel. It is kept until someone takes it, or closed when nobody asked for it.</summary>
+    /// <param name="address">Null when the system didn't say which device it is.</param>
+    private void Arrive(ulong? address, IByteTransport channel)
     {
-        lock (_gate)
-        {
-            if (_starting || _disposed || _provider is not null) return;
-            _starting = true;
-        }
-        RfcommServiceProvider? provider = null;
-        StreamSocketListener? listener = null;
-        try
-        {
-            provider = await RfcommServiceProvider.CreateAsync(RfcommServiceId.FromUuid(ControlServiceIds.MusicCentreHost));
-            listener = new StreamSocketListener();
-            listener.ConnectionReceived += OnConnectionReceived;
-            await listener.BindServiceNameAsync(provider.ServiceId.AsString(), SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication);
-            lock (_gate)
-            {
-                ObjectDisposedException.ThrowIf(_disposed, this);
-                // Music Center registers under this name; a device may look for it.
-                var name = Encoding.UTF8.GetBytes("com.sony.songpal.tandem");
-                byte[] attribute = [SdpTextType, (byte)name.Length, .. name];
-                provider.SdpRawAttributes[SdpServiceNameAttribute] = attribute.AsBuffer();
-                provider.StartAdvertising(listener);
-                (_provider, _listener) = (provider, listener);
-            }
-            Log.Info("Offering the Music Centre service to paired Sony devices");
-        }
-        catch (Exception ex)
-        {
-            // Not fatal: devices that offer a service of their own don't need this one.
-            listener?.Dispose();
-            if (!_disposed) Log.Warn($"Couldn't offer the Music Centre service: {ex.Message}");
-        }
-        finally
-        {
-            lock (_gate) _starting = false;
-        }
-    }
-
-    private void OnConnectionReceived(StreamSocketListener sender, StreamSocketListenerConnectionReceivedEventArgs args)
-    {
-        var socket = args.Socket;
-        string remote = socket.Information.RemoteAddress?.RawName ?? "";
         Action? arrived = null;
         lock (_gate)
         {
-            if (!_disposed && BluetoothAddressFormat.TryParse(remote, out ulong address) && _accepted.TryGetValue(address, out arrived))
+            if (!_disposed && address is { } known && _accepted.TryGetValue(known, out arrived))
             {
-                if (_waiting.Remove(address, out var earlier)) earlier.Dispose();
-                _waiting[address] = socket;
+                if (_waiting.Remove(known, out var earlier)) Close(earlier);
+                _waiting[known] = channel;
             }
         }
         if (arrived is null)
         {
             Log.Info("Closed a Music Centre channel from a device that isn't listed");
-            socket.Dispose();
+            Close(channel);
             return;
         }
         Log.Info("A device opened a Music Centre channel to this PC");
         arrived();
     }
+
+    /// <summary>An RFCOMM channel closes at once.</summary>
+    private static void Close(IByteTransport channel) => channel.DisposeAsync().AsTask().LogFailure("Closing a Music Centre channel");
+
+    /// <summary>Stops offering the service. Call with the lock held.</summary>
+    private partial void Withdraw();
+
+    /// <summary>Offers the service, unless it is offered already.</summary>
+    private partial Task StartAsync();
 
     public void Dispose()
     {
@@ -150,7 +106,7 @@ public sealed class MusicCentreListener : IDisposable
         {
             _disposed = true;
             Withdraw();
-            foreach (var socket in _waiting.Values) socket.Dispose();
+            foreach (var channel in _waiting.Values) Close(channel);
             _waiting.Clear();
             _accepted.Clear();
         }

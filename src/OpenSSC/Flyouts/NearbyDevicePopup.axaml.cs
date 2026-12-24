@@ -24,6 +24,7 @@ public partial class NearbyDevicePopup : Window
     public NearbyDevicePopup()
     {
         InitializeComponent();
+        FlyoutPlatform.Prepare(this);
         _autoDismiss.Tick += (_, _) =>
         {
             // Not while pairing, not under the pointer, and not while it's being used with the keyboard.
@@ -46,7 +47,7 @@ public partial class NearbyDevicePopup : Window
         };
     }
 
-    private bool IsInForeground => TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0 && Win32.GetForegroundWindow() == hwnd;
+    private bool IsInForeground => FlyoutPlatform.IsInForeground(this);
 
     public void Offer(NearbyDeviceViewModel device)
     {
@@ -74,7 +75,7 @@ public partial class NearbyDevicePopup : Window
         Dispatcher.UIThread.Post(() =>
         {
             Reposition();
-            if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != 0) Win32.BringToTopmost(hwnd);
+            FlyoutPlatform.Raise(this);
             Surface.Opacity = 1;
             Surface.RenderTransform = TransformOperations.Parse("none");
         }, DispatcherPriority.Render);
@@ -130,12 +131,5 @@ public partial class NearbyDevicePopup : Window
         Position = new PixelPoint(area.Right - width - margin, area.Bottom - height - margin);
     }
 
-    private void ApplyWindowStyles()
-    {
-        if (TryGetPlatformHandle()?.Handle is not { } hwnd || hwnd == 0) return;
-        // Neither a click nor another window closing activates it. As a taskbar window it's still in Alt+Tab.
-        Win32.AddExStyle(hwnd, Win32.WS_EX_NOACTIVATE);
-        Win32.SetCorners(hwnd, round: true);
-        Win32.SetBorderColor(hwnd, Win32.DWMWA_COLOR_NONE);
-    }
+    private void ApplyWindowStyles() => FlyoutPlatform.MakeUnfocused(this);
 }

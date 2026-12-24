@@ -20,12 +20,13 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
+        <!-- See-through on Windows only, which blurs what is behind the window. -->
         <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="PopupBackground" Color="#E21F1F1F" />
+          <SolidColorBrush x:Key="PopupBackground" Color="{OnPlatform '#FF1F1F1F', Windows='#E21F1F1F'}" />
           <SolidColorBrush x:Key="PopupBorder" Color="#33FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="PopupBackground" Color="#E8F3F3F3" />
+          <SolidColorBrush x:Key="PopupBackground" Color="{OnPlatform '#FFF3F3F3', Windows='#E8F3F3F3'}" />
           <SolidColorBrush x:Key="PopupBorder" Color="#1F000000" />
         </ResourceDictionary>
         <!-- The colours of the user's contrast theme. -->

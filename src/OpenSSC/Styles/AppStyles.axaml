@@ -3,7 +3,8 @@
         xmlns:c="using:FluentAvalonia.UI.Controls">
 
   <Styles.Resources>
-    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <!-- See Glyphs.cs. -->
+    <OnPlatform x:Key="IconFont" x:TypeArguments="FontFamily" Default="avares://FluentAvalonia/Fonts#Symbols" Windows="Segoe Fluent Icons, Segoe MDL2 Assets" />
   </Styles.Resources>
 
   <!-- Windows 11 Settings-style typography -->

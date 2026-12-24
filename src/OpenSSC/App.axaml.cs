@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -29,7 +30,7 @@ public partial class App : Application
     private readonly ReusableWindow<FlyoutWindow> _flyout = new(() => new FlyoutWindow());
     private readonly ReusableWindow<NearbyDevicePopup> _nearby = new(() => new NearbyDevicePopup());
     private readonly ExitSequence _exit;
-    private EventWaitHandle? _showSignal;
+    private readonly List<PosixSignalRegistration> _signals = [];
 
     public App()
     {
@@ -49,7 +50,9 @@ public partial class App : Application
             desktop.Exit += (_, _) => _exit.ReleaseNow();
             StartServices();
             CreateTrayIcon();
-            ListenForSecondInstance();
+            SystemTray.WatchAsync().LogFailure("Looking for a system tray");
+            Program.Instance?.Listen(() => Dispatcher.UIThread.Post(() => ShowMainWindow()));
+            EndOnSignals();
             if (!Program.Options.StartInBackground) ShowMainWindow();
         }
         base.OnFrameworkInitializationCompleted();
@@ -57,7 +60,7 @@ public partial class App : Application
 
     private void StartServices()
     {
-        // Demo mode never changes the real settings: its own are kept in memory, and it leaves Start with Windows alone.
+        // Demo mode never changes the real settings: its own are kept in memory, and it leaves starting with the system alone.
         _settings = Program.Options.Demo ? new AppSettings() : AppSettings.Load();
         var startup = Program.Options.Demo ? null : StartupRegistration.ForThisApp();
         Log.TraceEnabled = _settings.LogProtocolTraffic;
@@ -72,7 +75,7 @@ public partial class App : Application
 
         if (!Program.Options.Demo)
         {
-            _fastPair = new FastPairService(_settings, new WindowsNearbyDevices());
+            _fastPair = new FastPairService(_settings, NearbyDevices.Create());
             _fastPair.DeviceOffered += device =>
             {
                 if (!_exit.HasStarted) _nearby.Get().Offer(device);
@@ -106,9 +109,11 @@ public partial class App : Application
 
     private void ShowFlyout(DeviceNotice notice) => _flyout.Get().ShowNotice(notice);
 
+    private static string AppName => Program.Options.Demo ? "OpenSSC (demo)" : "OpenSSC";
+
     private MainWindow CreateMainWindow()
     {
-        var window = new MainWindow { DataContext = _mainViewModel };
+        var window = new MainWindow { DataContext = _mainViewModel, Title = AppName };
         WindowMemory.Attach(window, _settings);
         window.Closing += MainWindow.HideInsteadOfClosing;
         return window;
@@ -136,26 +141,25 @@ public partial class App : Application
         var tray = new TrayIcon
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://OpenSSC/Assets/openssc.ico"))),
-            ToolTipText = Program.Options.Demo ? "OpenSSC (demo)" : "OpenSSC",
+            ToolTipText = AppName,
             Menu = new NativeMenu { Items = { open, bluetooth, new NativeMenuItemSeparator(), quit } },
         };
         tray.Clicked += (_, _) => ShowMainWindow();
         TrayIcon.SetIcons(this, new TrayIcons { tray });
     }
 
-    /// <summary>A second launch signals this instance to show its window, then exits.</summary>
-    private void ListenForSecondInstance()
+    /// <summary>On Linux a desktop can end an app with a signal, and so can Ctrl+C in a terminal. Let go of the devices first then too.</summary>
+    private void EndOnSignals()
     {
-        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Program.Options.ShowEventName);
-        var thread = new Thread(() =>
+        if (OperatingSystem.IsWindows()) return;
+        foreach (var signal in new[] { PosixSignal.SIGTERM, PosixSignal.SIGINT })
         {
-            while (_showSignal.WaitOne())
+            _signals.Add(PosixSignalRegistration.Create(signal, context =>
             {
-                if (_exit.HasStarted) return;
-                Dispatcher.UIThread.Post(() => ShowMainWindow());
-            }
-        }) { IsBackground = true, Name = "OpenSSC single instance" };
-        thread.Start();
+                context.Cancel = true;
+                Dispatcher.UIThread.Post(() => _exit.RunAsync().LogFailure("Exiting"));
+            }));
+        }
     }
 
     private async Task ReleaseDevicesAsync()

@@ -1,19 +1,19 @@
 # OpenSSC: Open Source Sound Connect
 
-A Windows app for Sony headphones, earbuds and speakers. OpenSSC talks to your devices over their own settings channel, the same one Sony's Sound Connect app uses on phones, so you can change noise cancelling, the equaliser, buttons, lights and everything else from your PC.
+A Windows and Linux app for Sony headphones, earbuds and speakers. OpenSSC talks to your devices over their own settings channel, the same one Sony's Sound Connect app uses on phones, so you can change noise cancelling, the equaliser, buttons, lights and everything else from your PC.
 
-Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look, Mica window), using MVVM.
+Built with C#, .NET 10, Avalonia 12 and FluentAvalonia (Windows 11 look), using MVVM.
 
 > OpenSSC is an independent interoperability project. It is not made by, endorsed by or affiliated with Sony.
 
 ## What it does
 
-- **Your devices, not a catalogue.** The left-hand list shows only the Sony devices paired with this PC's Bluetooth adapter. Pair one in Windows Settings and it appears; unpair it and it goes.
+- **Your devices, not a catalogue.** The left-hand list shows only the Sony devices paired with this PC's Bluetooth adapter. Pair one in the Bluetooth settings and it appears; unpair it and it goes.
 - **Every control the device reports.** When a device connects it lists the features it has. OpenSSC builds the page from that list, so each model gets the controls it actually supports, grouped in tabs: Sound, Noise control, Controls, Lights & party, Connections, Battery & power, and System.
 - **Older devices too.** Soundbars, speakers and audio systems that used Sony's Music Center (SongPal) app describe their own settings, and OpenSSC shows them. See [Music Center devices](#music-center-devices).
 - **Google Fast Pair.** Put any supported Sony device in pairing mode near the PC and OpenSSC offers to connect it, as an Android phone would.
-- **Flyouts.** Windows-style pop-ups above the taskbar when a device connects or disconnects, when the battery runs low or starts charging, and when you change a mode with the device's own buttons. They never take focus.
-- **Runs quietly.** Closing the window keeps OpenSSC in the notification area. **Settings › Start with Windows** starts it hidden at sign-in.
+- **Flyouts.** Small pop-ups at the bottom of the screen when a device connects or disconnects, when the battery runs low or starts charging, and when you change a mode with the device's own buttons. They never take focus.
+- **Runs quietly.** Closing the window keeps OpenSSC in the notification area (the system tray on Linux; on a desktop without one it is minimised). **Settings › Start with Windows**, or **Start when you sign in** on Linux, starts it hidden.
 
 ### Controls
 
@@ -52,58 +52,70 @@ Hardware-tested so far: **ULT FIELD 7** (firmware 3000), and the HT-MT300 as des
 
 ## Build and run
 
-Requires Windows 10 2004 or later (Windows 11 recommended) and the .NET 10 SDK.
+Requires the .NET 10 SDK, and either:
 
-```powershell
-dotnet run --project src\OpenSSC
+- Windows 10 2004 or later (Windows 11 recommended), or
+- Linux with BlueZ 5 (the Bluetooth service of every common distribution) and X11 or XWayland.
+
+```
+dotnet run --project src/OpenSSC
 ```
 
 Try it without hardware. Demo mode shows seven simulated devices and never touches Bluetooth, your saved settings or the log. It can run next to the real app:
 
-```powershell
-dotnet run --project src\OpenSSC -- --demo
+```
+dotnet run --project src/OpenSSC -- --demo
 ```
 
 Run the tests (protocol, simulator-driven view-models, and a headless render of every page):
 
-```powershell
+```
 dotnet test --solution OpenSSC.sln
 ```
 
 Publish a standalone build:
 
-```powershell
-dotnet publish src\OpenSSC -c Release -r win-x64 --self-contained -o publish
 ```
+dotnet publish src/OpenSSC -c Release -r win-x64 --self-contained -o publish
+dotnet publish src/OpenSSC -c Release -r linux-x64 --self-contained -o publish
+```
+
+Each command works on its own system. To check on one system that the code still builds for the other, add `-p:AppPlatform=windows` or `-p:AppPlatform=linux` to `dotnet build`.
+
+### Linux
+
+- The settings channel has not been tried with a real Sony device on Linux yet. It is tested against a stand-in for BlueZ and simulated devices. Reports are very welcome; see [Diagnostics](#diagnostics).
+- Fast Pair searches in short bursts, and waits while a Bluetooth audio device is connected, because searching can make its sound stutter.
+- On Wayland the desktop doesn't tell OpenSSC which screen you are working on unless the active window is an X11 one, so with several screens a flyout can appear on another one.
 
 ## How Fast Pair works here
 
-A device in pairing mode advertises Google's Fast Pair service (0xFE2C) with its model ID. OpenSSC listens for those adverts, and when one comes from close by it looks for the unpaired Sony device (at the advertised address when the device uses its public address, otherwise with a short Bluetooth search) and offers it in a pop-up. If no pop-up appears, the log (Settings › Diagnostics) has a line for every Fast Pair advert the PC heard, saying whether the device was in pairing mode and close enough. **Connect** pairs it through Windows, and it then appears in the device list.
+A device in pairing mode advertises Google's Fast Pair service (0xFE2C) with its model ID. OpenSSC listens for those adverts, and when one comes from close by it looks for the unpaired Sony device (at the advertised address when the device uses its public address, otherwise with a short Bluetooth search) and offers it in a pop-up. If no pop-up appears, the log (Settings › Diagnostics) has a line for every Fast Pair advert the PC heard, saying whether the device was in pairing mode and close enough. **Connect** pairs it through Windows or BlueZ, and it then appears in the device list.
 
-Full Fast Pair also verifies the device using keys that only Google holds, so OpenSSC uses standard Windows pairing for the last step, as Windows' own Swift Pair does. OpenSSC remembers which Fast Pair model ID belonged to which model after a successful pairing, so the next pop-up for that model can name it straight away. That mapping is stored locally and never sent anywhere.
+Full Fast Pair also verifies the device using keys that only Google holds, so OpenSSC uses the system's standard pairing for the last step, as Windows' own Swift Pair does. OpenSSC remembers which Fast Pair model ID belonged to which model after a successful pairing, so the next pop-up for that model can name it straight away. That mapping is stored locally and never sent anywhere.
 
 ## Diagnostics
 
-Logs, including every message exchanged with your devices, go to `%LocalAppData%\OpenSSC\logs\openssc.log` (**Settings › Diagnostics › Open log folder**). Each device's **System › About this device** panel lists the features it reported and which of them OpenSSC supports.
+Logs, including every message exchanged with your devices, go to `%LocalAppData%\OpenSSC\logs\openssc.log`, or `~/.local/share/OpenSSC/logs/openssc.log` on Linux (**Settings › Diagnostics › Open log folder**). Each device's **System › About this device** panel lists the features it reported and which of them OpenSSC supports.
 
 `tools/Probe` sends raw messages on a device's settings channel and prints every reply. Close OpenSSC first, because a device accepts one settings client at a time.
 
-```powershell
-dotnet run --project tools\Probe -- "WH-1000XM5" 0C:0000 0C:0600 0E:0600 wait5
+```
+dotnet run --project tools/Probe -- "WH-1000XM5" 0C:0000 0C:0600 0E:0600 wait5
 ```
 
 Arguments are `<frame type>:<hex payload>` (0C for table 1, 0E for table 2, 00 or 02 for Music Center devices); `waitN` listens for N seconds.
 
 To see which services a device offers, and so which protocol it speaks:
 
-```powershell
-dotnet run --project tools\Probe -- "HT-MT300" services
+```
+dotnet run --project tools/Probe -- "HT-MT300" services
 ```
 
 If the list has no service that OpenSSC knows, check whether the device opens the channel itself:
 
-```powershell
-dotnet run --project tools\Probe -- "HT-MT300" listen wait10
+```
+dotnet run --project tools/Probe -- "HT-MT300" listen wait10
 ```
 
 ## Notes from real hardware
@@ -121,7 +133,7 @@ OpenSSC is in English only. Its text is in the code, not in resource files.
 ## Project layout
 
 ```
-src/OpenSSC.Core        Protocol, sessions, value tables, model catalogue, simulator (no Windows APIs)
+src/OpenSSC.Core        Protocol, sessions, value tables, model catalogue, simulator (no platform APIs)
 src/OpenSSC.Bluetooth   RFCOMM and GATT transports, paired-device watcher, Fast Pair
 src/OpenSSC             The Avalonia app: ViewModels, Views, Services
 tests/                  Core tests, and app tests with headless UI snapshots

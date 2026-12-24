@@ -5,9 +5,6 @@ using Windows.Devices.Enumeration;
 
 namespace OpenSSC.Bluetooth.FastPair;
 
-/// <summary>An unpaired Sony device found nearby, ready to pair through Windows.</summary>
-public sealed record NearbyDevice(string Id, string Name, ModelInfo? Model, string? FastPairModelId);
-
 /// <summary>
 /// Turns a Fast Pair advert into a pairable Bluetooth Classic device. The provider's Classic
 /// address is only revealed through Fast Pair's encrypted key-based pairing, which needs Google's

@@ -23,7 +23,6 @@ public class StartWithWindowsTests
     [InlineData(null, false)]
     [InlineData("", false)]
     [InlineData(@"""C:\Apps\OpenSSC\OpenSSC.exe"" --background", true)]
-    [InlineData(@"""c:\apps\openssc\openssc.EXE""", true)]
     [InlineData(@"C:\Apps\OpenSSC\OpenSSC.exe --background", true)]
     [InlineData(@"C:\Apps\OpenSSC\OpenSSC.exe", true)]
     [InlineData(@"""D:\Old\OpenSSC.exe"" --background", false)]
@@ -35,18 +34,25 @@ public class StartWithWindowsTests
     }
 
     [Fact]
+    public void Case_matters_only_where_file_names_differ_in_it()
+    {
+        _stored = @"""c:\apps\openssc\openssc.EXE""";
+        Assert.Equal(OperatingSystem.IsWindows(), Registration.IsEnabled);
+    }
+
+    [Fact]
     public void Turning_it_on_replaces_the_entry_of_another_copy()
     {
         _stored = @"""D:\Old\OpenSSC.exe"" --background";
         var settings = Settings(Registration);
 
-        settings.StartWithWindows = true;
+        settings.StartWithSystem = true;
         Assert.Equal(@"""C:\Apps\OpenSSC\OpenSSC.exe"" --background", _stored);
-        Assert.True(settings.StartWithWindows);
+        Assert.True(settings.StartWithSystem);
 
-        settings.StartWithWindows = false;
+        settings.StartWithSystem = false;
         Assert.Null(_stored);
-        Assert.False(settings.StartWithWindows);
+        Assert.False(settings.StartWithSystem);
     }
 
     [Fact]
@@ -106,5 +112,5 @@ public class StartWithWindowsTests
         new(new AppSettings(), _ => { }, () => Task.CompletedTask, startup);
 
     private static ToggleSwitch SwitchOf(SettingsView view) => view.GetVisualDescendants().OfType<FASettingsExpander>()
-        .Single(e => Equals(e.Header, "Start with Windows")).GetVisualDescendants().OfType<ToggleSwitch>().Single();
+        .Single(e => Equals(e.Header, PlatformText.StartWithSystem)).GetVisualDescendants().OfType<ToggleSwitch>().Single();
 }

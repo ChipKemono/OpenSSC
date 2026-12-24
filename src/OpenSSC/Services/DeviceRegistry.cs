@@ -13,7 +13,7 @@ public sealed record BluetoothProblem(string Title, string Message)
 {
     public static BluetoothProblem? For(BluetoothAvailability availability) => availability switch
     {
-        BluetoothAvailability.NoAdapter => new("No Bluetooth adapter", "This PC has no Bluetooth adapter, or Windows can't use it. Plug one in, or check it in Device Manager."),
+        BluetoothAvailability.NoAdapter => new("No Bluetooth adapter", PlatformText.NoAdapter),
         BluetoothAvailability.Off => new("Bluetooth is off", "Turn Bluetooth on to use your devices."),
         _ => null,
     };
@@ -21,7 +21,7 @@ public sealed record BluetoothProblem(string Title, string Message)
 
 /// <summary>
 /// The device list: one <see cref="DeviceViewModel"/> per Sony device paired with this PC's
-/// Bluetooth adapter, added and removed as Windows pairs and unpairs them. In demo mode the list
+/// Bluetooth adapter, added and removed as they are paired and unpaired. In demo mode the list
 /// holds simulated devices instead. Create and use on the UI thread.
 /// </summary>
 public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
@@ -82,7 +82,7 @@ public sealed partial class DeviceRegistry : ObservableObject, IAsyncDisposable
         catch (Exception ex)
         {
             Log.Error("Could not list the paired devices", ex);
-            BluetoothProblem = new("Can't list your devices", "Windows didn't let OpenSSC see the paired Bluetooth devices. Restarting OpenSSC may help; the log has the details.");
+            BluetoothProblem = new("Can't list your devices", PlatformText.CannotListDevices);
         }
     }
 

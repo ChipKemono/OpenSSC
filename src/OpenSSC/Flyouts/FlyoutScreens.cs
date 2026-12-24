@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
 
@@ -12,9 +11,7 @@ internal static class FlyoutScreens
     /// </summary>
     public static Screen? Current(Window flyout)
     {
-        nint own = flyout.TryGetPlatformHandle()?.Handle ?? 0;
-        if (Win32.ForegroundWindowCentre(own) is { } centre && flyout.Screens.ScreenFromPoint(new PixelPoint(centre.X, centre.Y)) is { } screen)
-            return screen;
+        if (FlyoutPlatform.ForegroundWindowCentre(flyout) is { } centre && flyout.Screens.ScreenFromPoint(centre) is { } screen) return screen;
         return flyout.Screens.Primary ?? (flyout.Screens.All is [var first, ..] ? first : null);
     }
 }

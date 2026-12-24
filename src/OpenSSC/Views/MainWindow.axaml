@@ -27,9 +27,9 @@
     </DataTemplate>
   </ui:FAAppWindow.DataTemplates>
 
-  <Grid RowDefinitions="48,*">
+  <Grid x:Name="Layout" RowDefinitions="48,*">
     <!-- Title bar, as in Windows 11 Settings. Not hit-testable, so it drags the window. -->
-    <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,0,0" IsHitTestVisible="False">
+    <StackPanel x:Name="TitleStrip" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0" IsHitTestVisible="False">
       <Image Source="/Assets/openssc.png" AutomationProperties.AccessibilityView="Raw" Width="16" Height="16" VerticalAlignment="Center" />
       <TextBlock Text="OpenSSC" FontSize="12" VerticalAlignment="Center" />
       <Border Classes="Chip" IsVisible="{Binding Registry.IsDemo}" VerticalAlignment="Center">

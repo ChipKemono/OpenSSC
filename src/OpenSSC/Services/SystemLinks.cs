@@ -3,11 +3,9 @@ using OpenSSC.Core.Diagnostics;
 
 namespace OpenSSC.Services;
 
-/// <summary>Opens Windows Settings pages and folders.</summary>
-public static class SystemLinks
+/// <summary>Opens the system's settings pages and folders.</summary>
+public static partial class SystemLinks
 {
-    public static void OpenBluetoothSettings() => Open("ms-settings:bluetooth");
-
     public static void OpenFolder(string path)
     {
         try

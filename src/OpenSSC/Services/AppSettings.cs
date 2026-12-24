@@ -4,11 +4,12 @@ using OpenSSC.Core.Diagnostics;
 
 namespace OpenSSC.Services;
 
-/// <summary>User preferences, saved to %AppData%\OpenSSC\settings.json whenever one changes.</summary>
+/// <summary>User preferences, saved whenever one changes: to
+/// %AppData%\OpenSSC\settings.json, or ~/.config/OpenSSC/settings.json on Linux.</summary>
 public sealed partial class AppSettings : ObservableObject
 {
     private static readonly string DefaultPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenSSC", "settings.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "OpenSSC", "settings.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

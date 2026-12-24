@@ -103,7 +103,8 @@ public sealed class AppSettingsTests : IDisposable
             settings = AppSettings.Load(FilePath);
             settings.ModeFlyouts = false;
         }
-        Assert.Equal(json, File.ReadAllText(FilePath));
+        // Linux lets a locked file be moved, so there it has been set aside by now.
+        Assert.Equal(json, File.ReadAllText(OperatingSystem.IsWindows() ? FilePath : DamagedPath));
 
         settings.BatteryFlyouts = false;
 
@@ -121,7 +122,7 @@ public sealed class AppSettingsTests : IDisposable
         AppSettings.Load(FilePath).ModeFlyouts = false;
         string before = File.ReadAllText(FilePath);
         string oldFile = Path.Combine(_folder, "old");
-        Assert.True(CreateHardLink(oldFile, FilePath, 0));
+        CreateHardLink(oldFile, FilePath);
 
         AppSettings.Load(FilePath).BatteryFlyouts = false;
 
@@ -140,7 +141,16 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal("WH-1000XM5", json.RootElement.GetProperty("FastPairModels").GetProperty("0A1B2C").GetString());
     }
 
+#if LINUX
+    private static void CreateHardLink(string newName, string existing) => Assert.Equal(0, Link(existing, newName));
+
+    [DllImport("libc", EntryPoint = "link", CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    private static extern int Link(string existing, string newName);
+#else
+    private static void CreateHardLink(string newName, string existing) => Assert.True(CreateHardLink(newName, existing, 0));
+
     [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CreateHardLink(string newName, string existing, nint reserved);
+#endif
 }

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Services;
@@ -6,7 +5,7 @@ using OpenSSC.Services;
 namespace OpenSSC;
 
 /// <summary>Command-line switches.</summary>
-/// <param name="StartInBackground"><c>--background</c>: start in the notification area (used by Start with Windows).</param>
+/// <param name="StartInBackground"><c>--background</c>: start in the notification area (used when it starts with the system).</param>
 /// <param name="Demo"><c>--demo</c>: show simulated devices instead of real ones, for trying the app or working on the UI without hardware.</param>
 public sealed record StartupOptions(bool StartInBackground, bool Demo)
 {
@@ -24,26 +23,24 @@ public sealed record StartupOptions(bool StartInBackground, bool Demo)
     private string Named(string name) => $@"Local\{name}{(Demo ? ".Demo" : "")}";
 }
 
-public static partial class Program
+public static class Program
 {
     public static StartupOptions Options { get; private set; } = new(false, false);
+
+    internal static SingleInstance? Instance { get; private set; }
 
     [STAThread]
     public static int Main(string[] args)
     {
         Options = StartupOptions.Parse(args);
         int exitCode;
-        using (new Mutex(true, Options.MutexName, out bool firstInstance))
+        using (var instance = SingleInstance.Claim(Options))
         {
-            if (!firstInstance)
-            {
-                // Already running (probably in the notification area): ask it to show its window.
-                if (EventWaitHandle.TryOpenExisting(Options.ShowEventName, out var show)) show.Set();
-                return 0;
-            }
+            if (instance is null) return 0; // the running one shows its window
+            Instance = instance;
             exitCode = Run(args);
         }
-        // Without the mutex, so OpenSSC can be started again while the message is open.
+        // After letting go of the claim, so OpenSSC can be started again while the message is open.
         if (exitCode != 0) ShowProblem();
         return exitCode;
     }
@@ -74,16 +71,12 @@ public static partial class Program
         }
     }
 
-    /// <summary>A plain Windows message box, because Avalonia has already stopped or never started.</summary>
+    /// <summary>Tells the user with the system's own means, because Avalonia has already stopped or never started.</summary>
     private static void ShowProblem()
     {
-        const uint errorIcon = 0x10, setForeground = 0x10000;
         string details = Options.Demo ? "" : $" The log has the details:\n\n{FileLogSink.FilePath}";
-        _ = MessageBox(0, $"OpenSSC ran into a problem and had to close. You can start it again.{details}", "OpenSSC", errorIcon | setForeground);
+        SystemMessage.ShowError($"OpenSSC ran into a problem and had to close. You can start it again.{details}");
     }
-
-    [LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int MessageBox(nint owner, string text, string caption, uint type);
 
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()

@@ -3,18 +3,17 @@ using OpenSSC.Core.Catalog;
 using OpenSSC.Core.Devices;
 using OpenSSC.Core.Diagnostics;
 using OpenSSC.Core.Sessions;
-using Windows.Devices.Bluetooth;
 
 namespace OpenSSC.Bluetooth.Discovery;
 
 /// <summary>
 /// A Sony device paired with this PC's Bluetooth adapter. Usually a Bluetooth Classic device,
-/// optionally with an LE counterpart (Windows lists some dual-mode devices twice). A device paired only
-/// over LE is listed, but OpenSSC doesn't connect to it by itself: it shows as connected once Windows or
+/// optionally with an LE counterpart (some dual-mode devices are listed twice). A device paired only
+/// over LE is listed, but OpenSSC doesn't connect to it by itself: it shows as connected once the system or
 /// another app has opened the link. Opens the control channel over RFCOMM, falling back to GATT or, for Music Centre
 /// devices that open the channel themselves, to the one the device opened.
 /// </summary>
-public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
+public sealed partial class PairedSonyDevice : IDeviceEndpoint, IDisposable
 {
     /// <summary>
     /// How long to leave for the device to open a channel itself, when it offers no service. Devices
@@ -26,8 +25,6 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
 
     private readonly object _gate = new();
     private readonly MusicCentreListener? _listener;
-    private BluetoothDevice? _classic;
-    private BluetoothLEDevice? _le;
     private string _name;
     private bool _wasConnected;
 
@@ -59,55 +56,12 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
     /// <summary>The RFCOMM control service in the cached SDP records, if one was found.</summary>
     public ControlServiceIds.RfcommService? RfcommService { get; }
 
-    /// <summary>Windows device ID of the LE counterpart, when there is one.</summary>
+    /// <summary>The system's ID of the LE counterpart, when there is one.</summary>
     public string? LeDeviceId { get; private set; }
-
-    public bool IsClassic => _classic is not null;
-
-    public bool IsConnected =>
-        _classic?.ConnectionStatus == BluetoothConnectionStatus.Connected ||
-        (_classic is null && _le?.ConnectionStatus == BluetoothConnectionStatus.Connected);
 
     public event EventHandler? ConnectionChanged;
     public event EventHandler? ChannelOffered;
     public event EventHandler? NameChanged;
-
-    internal void AttachClassic(BluetoothDevice device)
-    {
-        lock (_gate)
-        {
-            if (_classic is not null) return;
-            _classic = device;
-        }
-        device.ConnectionStatusChanged += OnConnectionStatusChanged;
-        lock (_gate) _wasConnected = IsConnected;
-        device.NameChanged += OnNameChanged;
-    }
-
-    internal void AttachLe(BluetoothLEDevice device)
-    {
-        DetachLe();
-        lock (_gate)
-        {
-            _le = device;
-            LeDeviceId = device.DeviceId;
-        }
-        device.ConnectionStatusChanged += OnConnectionStatusChanged;
-        lock (_gate)
-            if (_classic is null) _wasConnected = IsConnected;
-    }
-
-    internal void DetachLe()
-    {
-        lock (_gate)
-        {
-            if (_le is null) return;
-            _le.ConnectionStatusChanged -= OnConnectionStatusChanged;
-            _le.Dispose();
-            _le = null;
-            LeDeviceId = null;
-        }
-    }
 
     /// <summary>
     /// Opens the control channel: one the device has opened itself, or over RFCOMM. Only when the
@@ -118,12 +72,12 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
     {
         if (_listener?.Take(BluetoothAddress) is { } opened) return opened;
 
-        if (_classic is not { } classic) return await OpenGattAsync(cancellationToken);
+        if (!IsClassic) return await OpenGattAsync(cancellationToken);
 
         ControlServiceNotFoundException noRfcommService;
         try
         {
-            return await RfcommTransport.ConnectAsync(classic, cancellationToken);
+            return await OpenRfcommAsync(cancellationToken);
         }
         catch (ControlServiceNotFoundException ex)
         {
@@ -161,8 +115,9 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
     }
 
     /// <summary>The Sony GATT service lives on the LE counterpart, or on the same address for dual-mode devices.</summary>
-    private Task<OpenedTransport> OpenGattAsync(CancellationToken ct) =>
-        GattTransport.ConnectAsync(_le?.BluetoothAddress ?? BluetoothAddress, ct);
+    private partial Task<OpenedTransport> OpenGattAsync(CancellationToken ct);
+
+    private partial Task<OpenedTransport> OpenRfcommAsync(CancellationToken ct);
 
     /// <summary>
     /// Waits for the device to open a channel itself: while the GATT service is being tried, and for a
@@ -188,7 +143,8 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
         async a => { if (a.IsCompletedSuccessfully) await a.Result.Transport.DisposeAsync(); else _ = a.Exception; },
         CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap().LogFailure("Closing an unused LE channel");
 
-    private void OnConnectionStatusChanged(object? sender, object args)
+    /// <summary>To call whenever the connection may have changed. Raises the event only when it has.</summary>
+    private void CheckConnection()
     {
         bool connected = IsConnected;
         if (!connected) _listener?.Drop(BluetoothAddress);
@@ -201,27 +157,11 @@ public sealed class PairedSonyDevice : IDeviceEndpoint, IDisposable
         ConnectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnNameChanged(BluetoothDevice sender, object args)
+    private void Rename(string? name)
     {
-        if (string.IsNullOrWhiteSpace(sender.Name) || sender.Name == _name) return;
-        _name = sender.Name;
+        if (string.IsNullOrWhiteSpace(name) || name == _name) return;
+        _name = name;
         Model = ModelCatalog.Match(_name) ?? Model;
         NameChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    public void Dispose()
-    {
-        _listener?.Forget(BluetoothAddress);
-        lock (_gate)
-        {
-            if (_classic is not null)
-            {
-                _classic.ConnectionStatusChanged -= OnConnectionStatusChanged;
-                _classic.NameChanged -= OnNameChanged;
-                _classic.Dispose();
-                _classic = null;
-            }
-        }
-        DetachLe();
     }
 }

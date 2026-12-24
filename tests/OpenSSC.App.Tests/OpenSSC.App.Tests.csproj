@@ -4,8 +4,8 @@
     every page (which also fails on XAML binding errors). Snapshots are written to snapshots/.
   -->
   <PropertyGroup>
-    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <TargetFramework>$(AppTargetFramework)</TargetFramework>
+    <SupportedOSPlatformVersion>$(AppSupportedOSPlatformVersion)</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>

@@ -45,9 +45,17 @@ public sealed class FileLogSinkTests : IDisposable
     public void Logging_goes_on_while_the_old_log_cannot_be_replaced()
     {
         FillLog();
-        using (new FileStream(OldLogPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        if (OperatingSystem.IsWindows())
         {
+            using var editor = new FileStream(OldLogPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
             _sink.Write(Time, LogLevel.Info, "kept");
+        }
+        else
+        {
+            // A lock doesn't stop a file from being replaced here, but a folder in its place does.
+            Directory.CreateDirectory(OldLogPath);
+            _sink.Write(Time, LogLevel.Info, "kept");
+            Directory.Delete(OldLogPath);
         }
         Assert.EndsWith("[INFO] kept" + Environment.NewLine, File.ReadAllText(LogPath));
 

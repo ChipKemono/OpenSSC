@@ -4,8 +4,9 @@ using OpenSSC.Core.Diagnostics;
 namespace OpenSSC.Services;
 
 /// <summary>
-/// Writes log lines to %LocalAppData%\OpenSSC\logs\openssc.log, rotating at 2 MB. Protocol traffic
-/// (trace lines) is included so problems with a specific model can be diagnosed from a log.
+/// Writes log lines to %LocalAppData%\OpenSSC\logs\openssc.log, or ~/.local/share/OpenSSC/logs/openssc.log
+/// on Linux, rotating at 2 MB. Protocol traffic (trace lines) is included so problems with a specific
+/// model can be diagnosed from a log.
 /// </summary>
 public sealed class FileLogSink(string? path = null) : ILogSink
 {
@@ -14,7 +15,7 @@ public sealed class FileLogSink(string? path = null) : ILogSink
     private readonly string _path = path ?? FilePath;
 
     public static string Directory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenSSC", "logs");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "OpenSSC", "logs");
 
     public static string FilePath { get; } = Path.Combine(Directory, "openssc.log");
 

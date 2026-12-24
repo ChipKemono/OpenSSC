@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenSSC.Bluetooth.FastPair;
 using OpenSSC.Core.Diagnostics;
+using OpenSSC.Services;
 
 namespace OpenSSC.ViewModels;
 
@@ -67,7 +68,7 @@ public sealed partial class NearbyDeviceViewModel : ObservableObject
         {
             _paired(_device);
             Title = $"{_device.Name} is ready";
-            Subtitle = "Paired. Windows connects it in a moment, and it appears in OpenSSC.";
+            Subtitle = PlatformText.PairedDevice;
             IsDone = true;
             DismissRequested?.Invoke(AfterSuccess);
         }

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:OpenSSC.ViewModels"
+             xmlns:s="using:OpenSSC.Services"
              x:Class="OpenSSC.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer>
@@ -10,7 +11,7 @@
 
       <TextBlock Classes="SectionHeader" Text="Flyouts" Margin="1,8,0,8" />
       <c:FASettingsExpander Header="Device flyouts"
-                            Description="Windows-style pop-ups above the taskbar. They never take focus, and clicks pass through them."
+                            Description="{x:Static s:PlatformText.FlyoutsDescription}"
                             IsExpanded="True">
         <c:FASettingsExpander.IconSource>
           <c:FAFontIconSource Glyph="&#xE8BD;" FontFamily="{StaticResource IconFont}" />
@@ -37,7 +38,7 @@
 
       <TextBlock Classes="SectionHeader" Text="Bluetooth" />
       <c:FASettingsExpander Header="Google Fast Pair pop-ups"
-                            Description="When a supported Sony device is in pairing mode near this PC, offer to connect it. Pauses while an older Music Center device is connected">
+                            Description="{x:Static s:PlatformText.FastPairDescription}">
         <c:FASettingsExpander.IconSource>
           <c:FAFontIconSource Glyph="&#xE702;" FontFamily="{StaticResource IconFont}" />
         </c:FASettingsExpander.IconSource>
@@ -47,18 +48,18 @@
       </c:FASettingsExpander>
 
       <TextBlock Classes="SectionHeader" Text="App" />
-      <c:FASettingsExpander Header="Start with Windows"
-                            Description="{Binding StartWithWindowsDescription}">
+      <c:FASettingsExpander Header="{x:Static s:PlatformText.StartWithSystem}"
+                            Description="{Binding StartWithSystemDescription}">
         <c:FASettingsExpander.IconSource>
           <c:FAFontIconSource Glyph="&#xE7E8;" FontFamily="{StaticResource IconFont}" />
         </c:FASettingsExpander.IconSource>
         <c:FASettingsExpander.Footer>
-          <ToggleSwitch AutomationProperties.Name="Start with Windows" IsChecked="{Binding StartWithWindows}" IsEnabled="{Binding CanStartWithWindows}" />
+          <ToggleSwitch AutomationProperties.Name="{x:Static s:PlatformText.StartWithSystem}" IsChecked="{Binding StartWithSystem}" IsEnabled="{Binding CanStartWithSystem}" />
         </c:FASettingsExpander.Footer>
       </c:FASettingsExpander>
       <c:FAInfoBar Severity="Error" IsClosable="False" IsOpen="True" Margin="0,0,0,8"
                    IsVisible="{Binding StartupProblem, Converter={x:Static ObjectConverters.IsNotNull}}"
-                   Title="Start with Windows wasn't changed" Message="{Binding StartupProblem}" />
+                   Title="{x:Static s:PlatformText.StartWithSystemNotChanged}" Message="{Binding StartupProblem}" />
 
       <c:FASettingsExpander Header="Diagnostics"
                             Description="The log helps when a control doesn't behave as expected on your model">
@@ -76,7 +77,7 @@
         </c:FASettingsExpanderItem>
       </c:FASettingsExpander>
 
-      <c:FASettingsExpander Header="Quit OpenSSC" Description="Closing the window keeps OpenSSC running in the notification area">
+      <c:FASettingsExpander Header="Quit OpenSSC" Description="{x:Static s:PlatformText.QuitDescription}">
         <c:FASettingsExpander.IconSource>
           <c:FAFontIconSource Glyph="&#xE711;" FontFamily="{StaticResource IconFont}" />
         </c:FASettingsExpander.IconSource>

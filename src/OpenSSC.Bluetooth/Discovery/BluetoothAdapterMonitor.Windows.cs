@@ -5,15 +5,6 @@ using Windows.Devices.Radios;
 
 namespace OpenSSC.Bluetooth.Discovery;
 
-public enum BluetoothAvailability
-{
-    /// <summary>Not read yet, or Windows didn't say.</summary>
-    Unknown,
-    NoAdapter,
-    Off,
-    On,
-}
-
 /// <summary>
 /// Watches this PC's default Bluetooth adapter: whether there is one, and whether its radio is on.
 /// An adapter can come and go while OpenSSC runs, and may not be ready yet when it starts with Windows.

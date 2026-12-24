@@ -1,14 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Windows Bluetooth integration: RFCOMM and GATT control transports, the paired-device watcher,
-    adapter state, and Google Fast Pair discovery and pairing. Everything Windows-specific about
-    talking to devices lives here; the protocol itself is in OpenSSC.Core.
+    Bluetooth integration: RFCOMM and GATT control transports, the paired-device watcher, adapter
+    state, and Google Fast Pair discovery and pairing. It talks to WinRT on Windows and to BlueZ
+    (over D-Bus) on Linux; the protocol itself is in OpenSSC.Core.
   -->
   <PropertyGroup>
-    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <TargetFramework>$(AppTargetFramework)</TargetFramework>
+    <SupportedOSPlatformVersion>$(AppSupportedOSPlatformVersion)</SupportedOSPlatformVersion>
     <RootNamespace>OpenSSC.Bluetooth</RootNamespace>
   </PropertyGroup>
+  <ItemGroup Condition="'$(AppPlatform)' == 'linux'">
+    <PackageReference Include="Tmds.DBus.Protocol" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenSSC.App.Tests" />
+    <InternalsVisibleTo Include="Probe" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenSSC.Core\OpenSSC.Core.csproj" />
   </ItemGroup>

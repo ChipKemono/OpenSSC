@@ -1,12 +1,27 @@
 <Project>
+  <!-- X.Windows.cs and X.Linux.cs hold the parts of X that differ. Only one of them is compiled. -->
+  <PropertyGroup>
+    <OtherPlatform Condition="'$(AppPlatform)' == 'windows'">Linux</OtherPlatform>
+    <OtherPlatform Condition="'$(AppPlatform)' == 'linux'">Windows</OtherPlatform>
+    <DefineConstants Condition="'$(AppPlatform)' == 'linux'">$(DefineConstants);LINUX</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="**/*.$(OtherPlatform).cs" />
+    <None Include="**/*.$(OtherPlatform).cs" Exclude="bin/**;obj/**" />
+  </ItemGroup>
+
   <!--
     Packages bring native libraries for every platform, and their debug symbols: half a gigabyte in each
-    output folder. The app only runs on Windows. What is removed here also leaves the .deps.json file.
+    output folder. Only those for this platform are kept. What is removed here also leaves the .deps.json file.
   -->
-  <Target Name="KeepWindowsFilesOnly" AfterTargets="ResolvePackageAssets" Condition="'$(TargetPlatformIdentifier)' == 'Windows'">
+  <Target Name="KeepFilesForThisPlatformOnly" AfterTargets="ResolvePackageAssets" Condition="'$(TargetFramework)' == '$(AppTargetFramework)'">
+    <PropertyGroup>
+      <RuntimePrefix>linux</RuntimePrefix>
+      <RuntimePrefix Condition="'$(AppPlatform)' == 'windows'">win</RuntimePrefix>
+    </PropertyGroup>
     <ItemGroup>
       <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
-        Condition="!$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)').StartsWith('win')) Or '%(Extension)' == '.pdb'" />
+        Condition="!$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)').StartsWith('$(RuntimePrefix)')) Or $([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)').Contains('bionic')) Or '%(Extension)' == '.pdb'" />
       <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
     </ItemGroup>
   </Target>
